@@ -113,7 +113,7 @@ object Notifier {
             NotificationManagerCompat.from(ctx).areNotificationsEnabled()
 
     /** অ্যালার্ম বাজলে: পরিস্থিতি যাচাই করে কন্টেন্টসহ নোটিফিকেশন দেখানো */
-    fun showFor(ctx: Context, kind: NotifKind, prayer: Prayer?, date: LocalDate, isTest: Boolean = false) {
+    fun showFor(ctx: Context, kind: NotifKind, prayer: Prayer?, date: LocalDate, isTest: Boolean = false, slot: Int = 0) {
         if (!canPost(ctx)) return
         createChannels(ctx)
         val store = LogStore.get(ctx)
@@ -122,7 +122,7 @@ object Notifier {
         val seen = store.seenMap()
 
         if (!kind.isPrayer || prayer == null) {
-            showExtra(ctx, kind, date)
+            showExtra(ctx, kind, date, slot)
             return
         }
 
@@ -372,9 +372,9 @@ object Notifier {
      * নামাজের বাইরের রিমাইন্ডার। কাজটা ইতিমধ্যে হয়ে গেলে দেখায় না।
      * গোপনীয়তা: কোনো নোটিফিকেশনে গুনাহের নাম বা মুহাসাবার লেখা থাকে না।
      */
-    private fun showExtra(ctx: Context, kind: NotifKind, date: LocalDate) {
+    private fun showExtra(ctx: Context, kind: NotifKind, date: LocalDate, slot: Int = 0) {
         val store = LogStore.get(ctx)
-        val id = PlannedNotif(date, null, kind, Engine.now(ctx)).id
+        val id = PlannedNotif(date, null, kind, Engine.now(ctx), slot = slot).id
         fun simple(title: String, body: String, route: String?) =
             post(ctx, id, CH_AYAH, title, body.lineSequence().first(), body, null, null, date, route = route)
         val items = ContentRepo.forUser(ctx)
@@ -512,6 +512,43 @@ object Notifier {
                 simple("একটু থামুন 🤍", com.istiqamah.app.core.Struggles.NEUTRAL_TRIGGER, "struggle")
             }
             NotifKind.AFTER_PRAYER_DHIKR -> Unit // চেক-ইনের পরে সরাসরি [afterPrayerDhikr]
+            NotifKind.WAZIFA -> {
+                val prefs = Prefs(ctx)
+                val w = com.istiqamah.app.core.Wazifas.bySlot(prefs.wazifas, slot) ?: return
+                if (com.istiqamah.app.core.Wazifas.doneKey(date, w.id) in prefs.dhikrDone) return
+                val list = w.items.joinToString(" · ") { "${Bn.num(it.count)} ${it.text}" }
+                simple("📿 ${w.title}" + (w.from.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""),
+                    "$list\n\nট্যাপ করে গুনে গুনে পড়ুন।", "wazifa:${w.id}")
+            }
+            NotifKind.TABLIGH_MASHWARA, NotifKind.TABLIGH_TALIM_MASJID, NotifKind.TABLIGH_TALIM_HOME,
+            NotifKind.TABLIGH_GASHT, NotifKind.TABLIGH_KHURUJ -> {
+                val prefs = Prefs(ctx)
+                val t = prefs.tabligh
+                if (!t.enabled) return
+                val done = prefs.tablighLog[date].orEmpty()
+                val tb = com.istiqamah.app.core.Tabligh
+                fun proof(k: com.istiqamah.app.core.TablighTask?) = tb.PROOFS[k].orEmpty().let { l -> l.getOrNull(date.dayOfYear % maxOf(1, l.size)) }
+                    ?.let { "\n\n${it.text}\n— ${it.ref}" } ?: ""
+                when (kind) {
+                    NotifKind.TABLIGH_MASHWARA -> if (com.istiqamah.app.core.TablighTask.MASHWARA !in done)
+                        simple("🤝 মসজিদে দৈনিক মাশওয়ারা", "নামাজের পর সাথীদের সাথে বসুন — আজ কে কোন কাজ করবেন।" + proof(com.istiqamah.app.core.TablighTask.MASHWARA), "tabligh")
+                    NotifKind.TABLIGH_TALIM_MASJID -> if (com.istiqamah.app.core.TablighTask.TALIM_MASJID !in done)
+                        simple("📖 মসজিদে তালিম", "নামাজের পর তালিমে বসুন।" + proof(com.istiqamah.app.core.TablighTask.TALIM_MASJID), "tabligh")
+                    NotifKind.TABLIGH_TALIM_HOME -> if (com.istiqamah.app.core.TablighTask.TALIM_HOME !in done)
+                        simple("🏠 ঘরে তালিম", "পরিবারের সবাইকে নিয়ে কিছুক্ষণ তালিম।" + proof(com.istiqamah.app.core.TablighTask.TALIM_HOME), "tabligh")
+                    NotifKind.TABLIGH_GASHT -> {
+                        val where = tb.gashtWhere(t, date) ?: return
+                        simple("🚶 আজ গাশতের দিন — $where", "আসর থেকে মাগরিব। আসরের নামাজ সেই মসজিদেই পড়ুন, তারপর সাথীদের সাথে গাশতে।" + proof(com.istiqamah.app.core.TablighTask.GASHT), "tabligh")
+                    }
+                    else -> {
+                        val start = t.khurujStart ?: return
+                        if (date == start) simple("🕋 আজ আল্লাহর রাস্তায় বের হওয়ার দিন",
+                            "${Bn.num(t.khurujDays)} দিন — নিয়ত খাঁটি করুন। আল্লাহ সহজ করুন ও কবুল করুন।" + proof(null), "tabligh")
+                        else simple("🎒 আগামীকাল ${Bn.num(t.khurujDays)} দিনের জন্য বের হওয়া",
+                            "প্রস্তুতি:\n" + tb.KHURUJ_PREP.joinToString("\n") { "• $it" }, "tabligh")
+                    }
+                }
+            }
             NotifKind.FIT_WALK -> {
                 val prefs = Prefs(ctx)
                 if (com.istiqamah.app.core.BodyAct.WALK in prefs.bodyLog[date].orEmpty()) return

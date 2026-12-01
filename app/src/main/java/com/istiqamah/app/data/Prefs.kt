@@ -170,6 +170,8 @@ class Prefs(context: Context) {
             jumuahDurood = jumuahDurood,
             struggleNightAt = if (struggleCount > 0) struggleNightAt else null,
             struggleTriggers = if (struggleCount > 0) struggleTriggers else emptySet(),
+            wazifas = wazifas,
+            tabligh = tabligh.takeIf { it.enabled },
         )
 
     // ---------- v0.3: সুন্নত দিনলিপি ----------
@@ -965,6 +967,106 @@ class Prefs(context: Context) {
     var birthYear: Int
         get() = sp.getInt("birth_year", 0)
         set(v) = sp.edit().putInt("birth_year", v).apply()
+
+    // ---------- v0.20: উস্তাদের ওজিফা ----------
+    var wazifas: List<com.istiqamah.app.core.Wazifa>
+        get() = runCatching {
+            val a = org.json.JSONArray(sp.getString("wazifas", "[]"))
+            (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i)
+                val items = o.optJSONArray("items")?.let { x -> (0 until x.length()).map { j -> x.getJSONObject(j).let { com.istiqamah.app.core.WazifaItem(it.optString("t"), it.optInt("n")) } } }.orEmpty()
+                val times = o.optJSONArray("times")?.let { x -> (0 until x.length()).mapNotNull { j -> runCatching { LocalTime.parse(x.getString(j)) }.getOrNull() } }.orEmpty()
+                com.istiqamah.app.core.Wazifa(o.getString("id"), o.optString("title"), items, o.optString("from"), times)
+            }
+        }.getOrDefault(emptyList())
+        set(v) {
+            val a = org.json.JSONArray()
+            v.take(com.istiqamah.app.core.Wazifas.MAX).map { com.istiqamah.app.core.Wazifas.clean(it) }.forEach { w ->
+                a.put(org.json.JSONObject().put("id", w.id).put("title", w.title).put("from", w.from)
+                    .put("items", org.json.JSONArray().also { x -> w.items.forEach { x.put(org.json.JSONObject().put("t", it.text).put("n", it.count)) } })
+                    .put("times", org.json.JSONArray(w.times.map { it.toString() })))
+            }
+            sp.edit().putString("wazifas", a.toString()).apply()
+        }
+
+    /** ওজিফা মাঝপথে ছেড়ে গেলে কোথায় ছিলেন: (তারিখ, আইডি) → (ধাপ, সংখ্যা) — শুধু আজকেরটা */
+    fun wazifaProgress(d: LocalDate, id: String): Pair<Int, Int> {
+        val v = sp.getString("wz_prog_$id", null)?.split('|') ?: return 0 to 0
+        if (v.size != 3 || v[0] != d.toString()) return 0 to 0
+        return (v[1].toIntOrNull() ?: 0) to (v[2].toIntOrNull() ?: 0)
+    }
+
+    fun setWazifaProgress(d: LocalDate, id: String, step: Int, count: Int) =
+        sp.edit().putString("wz_prog_$id", "$d|$step|$count").apply()
+
+    // ---------- v0.20: দাওয়াত ও তাবলিগ ----------
+    var tabligh: com.istiqamah.app.core.TablighSettings
+        get() {
+            val d = com.istiqamah.app.core.TablighSettings()
+            fun prayer(k: String, def: Prayer?): Prayer? = when (val n = sp.getInt(k, -2)) { -2 -> def; -1 -> null; else -> Prayer.entries.getOrNull(n) ?: def }
+            fun day(k: String): java.time.DayOfWeek? = sp.getInt(k, 0).takeIf { it in 1..7 }?.let { java.time.DayOfWeek.of(it) }
+            return com.istiqamah.app.core.TablighSettings(
+                enabled = sp.getBoolean("tb_on", false),
+                mashwaraAfter = prayer("tb_mash", d.mashwaraAfter),
+                talimMasjidAfter = prayer("tb_talim_m", d.talimMasjidAfter),
+                talimHomeAt = when (val m = sp.getInt("tb_talim_h", -2)) { -2 -> d.talimHomeAt; -1 -> null; else -> LocalTime.of(m / 60, m % 60) },
+                mehnatTargetMin = sp.getInt("tb_target", d.mehnatTargetMin),
+                gashtOwn = day("tb_g1"), gashtNear = day("tb_g2"),
+                gashtLeadMin = sp.getInt("tb_glead", d.gashtLeadMin),
+                khurujStart = sp.getString("tb_kstart", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                khurujDays = sp.getInt("tb_kdays", d.khurujDays),
+            )
+        }
+        set(v) {
+            sp.edit().putBoolean("tb_on", v.enabled)
+                .putInt("tb_mash", v.mashwaraAfter?.ordinal ?: -1)
+                .putInt("tb_talim_m", v.talimMasjidAfter?.ordinal ?: -1)
+                .putInt("tb_talim_h", v.talimHomeAt?.let { it.hour * 60 + it.minute } ?: -1)
+                .putInt("tb_target", v.mehnatTargetMin.coerceIn(10, 600))
+                .putInt("tb_g1", v.gashtOwn?.value ?: 0).putInt("tb_g2", v.gashtNear?.value ?: 0)
+                .putInt("tb_glead", v.gashtLeadMin.coerceIn(0, 120))
+                .putString("tb_kstart", v.khurujStart?.toString())
+                .putInt("tb_kdays", v.khurujDays.coerceIn(1, 120))
+                .apply()
+        }
+
+    /** কোন দিন কোন কাজ হয়েছে (শেষ ১২০ দিন) */
+    var tablighLog: Map<LocalDate, Set<com.istiqamah.app.core.TablighTask>>
+        get() {
+            val out = HashMap<LocalDate, MutableSet<com.istiqamah.app.core.TablighTask>>()
+            (sp.getStringSet("tb_log", emptySet()) ?: emptySet()).forEach { e ->
+                val d = runCatching { LocalDate.parse(e.substringBefore('|')) }.getOrNull() ?: return@forEach
+                com.istiqamah.app.core.TablighTask.entries.firstOrNull { it.name == e.substringAfter('|') }?.let { out.getOrPut(d) { HashSet() }.add(it) }
+            }
+            return out
+        }
+        set(v) {
+            val keep = v.keys.sortedDescending().take(120).toSet()
+            sp.edit().putStringSet("tb_log", v.filterKeys { it in keep }.flatMap { (d, ss) -> ss.map { "$d|${it.name}" } }.toSet()).apply()
+        }
+
+    fun toggleTabligh(d: LocalDate, t: com.istiqamah.app.core.TablighTask) {
+        val m = tablighLog.toMutableMap()
+        val cur = m[d].orEmpty()
+        m[d] = if (t in cur) cur - t else cur + t
+        tablighLog = m
+    }
+
+    /** দৈনিক মেহনতের মিনিট */
+    var mehnatMin: Map<LocalDate, Int>
+        get() = (sp.getStringSet("tb_min", emptySet()) ?: emptySet()).mapNotNull { e ->
+            val d = runCatching { LocalDate.parse(e.substringBefore(':')) }.getOrNull() ?: return@mapNotNull null
+            d to (e.substringAfter(':').toIntOrNull() ?: 0)
+        }.toMap()
+        set(v) {
+            val keep = v.keys.sortedDescending().take(120).toSet()
+            sp.edit().putStringSet("tb_min", v.filterKeys { it in keep }.filterValues { it > 0 }.map { (d, n) -> "$d:$n" }.toSet()).apply()
+        }
+
+    /** কোন মাসে আল্লাহর রাস্তায় বের হওয়া হয়েছে */
+    var khurujDone: Set<java.time.YearMonth>
+        get() = (sp.getStringSet("tb_kdone", emptySet()) ?: emptySet()).mapNotNull { runCatching { java.time.YearMonth.parse(it) }.getOrNull() }.toSet()
+        set(v) = sp.edit().putStringSet("tb_kdone", v.map { it.toString() }.toSet()).apply()
 
     /** ফজরের পর হাঁটার রিমাইন্ডার */
     var walkReminder: Boolean

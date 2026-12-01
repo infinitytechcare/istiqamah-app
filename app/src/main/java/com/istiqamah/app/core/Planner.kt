@@ -153,7 +153,21 @@ enum class NotifKind(val isPrayer: Boolean, val priority: Int) {
     /** "আমার সংগ্রাম" — রাতের খোঁজ (নাম ছাড়া) */
     STRUGGLE_NIGHT(false, 1),
     /** "আমার সংগ্রাম" — ঝুঁকির সময়ের আগে মনে করানো (নাম ছাড়া) */
-    STRUGGLE_TRIGGER(false, 1);
+    STRUGGLE_TRIGGER(false, 1),
+
+    // ---- v0.20: উস্তাদের ওজিফা, দাওয়াত ও তাবলিগ ----
+    /** নিজের উস্তাদের দেওয়া আমলের সময় */
+    WAZIFA(false, 1),
+    /** মসজিদে দৈনিক মাশওয়ারা */
+    TABLIGH_MASHWARA(false, 1),
+    /** মসজিদে তালিম */
+    TABLIGH_TALIM_MASJID(false, 1),
+    /** ঘরে তালিম */
+    TABLIGH_TALIM_HOME(false, 1),
+    /** গাশতের দিন — আসরের আগে */
+    TABLIGH_GASHT(false, 2),
+    /** আল্লাহর রাস্তায় বের হওয়ার আগের রাত / সেদিন সকাল */
+    TABLIGH_KHURUJ(false, 2);
 
     val isHomeNudge: Boolean get() = this == HOME_NUDGE_1 || this == HOME_NUDGE_2 || this == HOME_NUDGE_3
 
@@ -239,6 +253,10 @@ data class ExtraReminders(
     /** v0.19: "আমার সংগ্রাম" — রাতের খোঁজের সময় (null = বন্ধ) আর ঝুঁকির সময়গুলো */
     val struggleNightAt: LocalTime? = null,
     val struggleTriggers: Set<LocalTime> = emptySet(),
+    /** v0.20: নিজের উস্তাদের দেওয়া ওজিফা */
+    val wazifas: List<Wazifa> = emptyList(),
+    /** v0.20: দাওয়াত ও তাবলিগ; null = বন্ধ */
+    val tabligh: TablighSettings? = null,
 )
 
 data class PlannerInput(
@@ -571,10 +589,14 @@ object Planner {
         val w = windows.associateBy { it.prayer }
         val out = ArrayList<PlannedNotif>()
         ex.ilmAt?.let { t -> out += PlannedNotif(date, null, NotifKind.ILM_DAILY, date.atTime(t).atZone(w.getValue(Prayer.FAJR).start.zone)) }
-        out += Rizq.plan(date, ex.workSchedule, ex.work, ex.dayOverrides[date] ?: DayOverride.AUTO, w.getValue(Prayer.FAJR).start.zone)
         val zone = w.getValue(Prayer.FAJR).start.zone
-        ex.gas?.let { out += Daily.gasPlan(date, it, zone) }
-        ex.exercise?.let { e ->
+        // v0.20: আল্লাহর রাস্তায় বের হওয়ার দিনগুলোতে অফিস, গ্যাস আর ব্যায়ামের ডাক চুপ
+        val away = Tabligh.inKhuruj(ex.tabligh, date)
+        if (!away) out += Rizq.plan(date, ex.workSchedule, ex.work, ex.dayOverrides[date] ?: DayOverride.AUTO, zone)
+        if (!away) ex.gas?.let { out += Daily.gasPlan(date, it, zone) }
+        out += Wazifas.plan(date, ex.wazifas, zone)
+        ex.tabligh?.let { out += Tabligh.plan(date, it, windows, input.jamaat, zone) }
+        if (!away) ex.exercise?.let { e ->
             Daily.exerciseAt(date, e, w.values.toList(), input.jamaat, zone)?.let { out += PlannedNotif(date, null, NotifKind.FIT_TIME, it) }
         }
         if (ex.jumuahDurood) {

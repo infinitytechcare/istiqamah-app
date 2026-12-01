@@ -50,7 +50,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     macHasIt = PhoneSync.macActive && com.istiqamah.app.data.Prefs(ctx).routeToActive
                 }
                 if (!macHasIt) {
-                    Notifier.showFor(ctx, kind, p, date, isTest = isTest)
+                    Notifier.showFor(ctx, kind, p, date, isTest = isTest, slot = intent.getIntExtra(Engine.EXTRA_SLOT, 0))
                     // ম্যাকে চিহ্ন দিলে ফোনের নোটিফিকেশন সরাতে কিছুক্ষণ পরপর খোঁজ
                     if (paired && p != null) Engine.schedulePoll(ctx, date, p)
                 }

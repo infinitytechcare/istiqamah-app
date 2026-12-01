@@ -38,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -134,11 +135,8 @@ fun DhikrScreen(vm: AppVm, start: DhikrSet, open: (String) -> Unit, onBack: () -
     val ctx = LocalContext.current
     val p = vm.prefs
     val data = rememberQuran()
-    val haptic = LocalHapticFeedback.current
     val today = remember { Engine.today(ctx) }
     var set by remember { mutableStateOf(start) }
-    var step by remember(set) { mutableIntStateOf(0) }
-    var count by remember(set) { mutableIntStateOf(0) }
     var done by remember(set) { mutableStateOf("$today|${set.name}" in p.dhikrDone) }
     val steps = Dhikr.steps(set)
 
@@ -153,40 +151,11 @@ fun DhikrScreen(vm: AppVm, start: DhikrSet, open: (String) -> Unit, onBack: () -
         }
         Spacer(Modifier.height(8.dp))
 
-        SectionCard {
-            if (done) {
-                Text("আলহামদুলিল্লাহ — আজ ${set.bn} পূর্ণ ✓", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald700)
-                TextButton(onClick = { done = false; step = 0; count = 0 }) { Text("আবার পড়ব", color = Emerald800) }
-            } else {
-                val cur = steps[step]
-                Text("ধাপ ${Bn.num(step + 1)}/${Bn.num(steps.size)}", fontSize = 13.sp, color = Muted)
-                Text(cur.arabic, fontFamily = AmiriQuran, fontSize = if (cur.count > 40) 24.sp else 30.sp, color = Emerald800,
-                    textAlign = TextAlign.Center, lineHeight = 44.sp, modifier = Modifier.fillMaxWidth())
-                Text(cur.bn, fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { Box(
-                    Modifier.size(170.dp).background(Emerald700, CircleShape)
-                        .clickable {
-                            count++
-                            if (count >= cur.count) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                if (step < steps.lastIndex) { step++; count = 0 }
-                                else { done = true; p.markDhikr(today, set.name) }
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(Bn.num(count), fontSize = 46.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("/ ${Bn.num(cur.count)} · ট্যাপ করুন", fontSize = 13.sp, color = Color(0xFFD8EDE3))
-                    }
-                } }
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    TextButton(onClick = { if (count > 0) count-- }) { Text("− একটা কম", color = Muted) }
-                    TextButton(onClick = { count = 0 }) { Text("এই ধাপ আবার", color = Muted) }
-                }
-            }
+        key(set) {
+            TasbihCounter(
+                steps = steps, doneTitle = "আলহামদুলিল্লাহ — আজ ${set.bn} পূর্ণ ✓", alreadyDone = done,
+                onDone = { done = true; p.markDhikr(today, set.name) },
+            )
         }
         Spacer(Modifier.height(12.dp))
 
@@ -774,11 +743,74 @@ fun PathHubScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
             "dhikr:AFTER_PRAYER_EASY",
         )
         // নাম বা সংখ্যার বিস্তারিত নয় — খুলতে পিন
+        Tile("📿 উস্তাদের দেওয়া আমল", p.wazifas.let { w -> if (w.isEmpty()) "নিজের শায়খ/উস্তাদের ওজিফা — কাউন্টারসহ" else w.joinToString(" · ") { it.title + if (com.istiqamah.app.core.Wazifas.doneKey(today, it.id) in dhikr) " ✓" else "" } }, "wazifa")
+        Tile("🕌 দাওয়াত ও তাবলিগ", if (p.tabligh.enabled) "আজকের ৫ কাজ, গাশত, মাসে ৩ দিন" else "চালু করলে মাশওয়ারা, তালিম, গাশত আর বের হওয়ার ডাক", "tabligh")
         Tile("🛡️ আমার সংগ্রাম", if (n == 0) "যে অভ্যাস ছাড়তে চান — গোপনে, পিন দিয়ে" else "${Bn.num(n)}টি চলছে · খুলতে পিন লাগবে", "struggle")
         Tile("🏡 আমার আসল ঠিকানা", dunya.title, "asl")
         Tile("🌿 আখলাক", "রাগ, জিহ্বা, মানুষের হক", "akhlaq")
         Tile("💪 শরীরের হক", "হাঁটা, শক্তির ব্যায়াম, ঘুম", "body")
         Tile("⏰ দৈনন্দিন সহায়ক", "গ্যাসের সময়, ব্যায়ামের সময়, যিকিরের ডাক", "daily")
         Tile("🏢 অফিস ও হালাল রুজি", "সময়মতো রওনা, কাজ শুরু-শেষের ডাক", "home")
+    }
+}
+
+
+/**
+ * গুনে গুনে পড়ার কাউন্টার — বড় গোল বোতামে ট্যাপ। [startStep]/[startCount] থেকে শুরু,
+ * প্রতিটি ট্যাপে [onProgress] (মাঝপথে বের হলে পরে সেখান থেকে)।
+ */
+@Composable
+internal fun TasbihCounter(
+    steps: List<com.istiqamah.app.core.TasbihStep>, doneTitle: String, alreadyDone: Boolean,
+    startStep: Int = 0, startCount: Int = 0,
+    onProgress: (Int, Int) -> Unit = { _, _ -> }, onDone: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    var step by remember { mutableIntStateOf(startStep.coerceIn(0, maxOf(0, steps.lastIndex))) }
+    var count by remember { mutableIntStateOf(startCount.coerceAtLeast(0)) }
+    var done by remember { mutableStateOf(alreadyDone) }
+    if (steps.isEmpty()) return
+    fun add(n: Int) {
+        val cur = steps[step]
+        count = minOf(cur.count, count + n)
+        if (count >= cur.count) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (step < steps.lastIndex) { step++; count = 0 } else { done = true; onDone() }
+        }
+        onProgress(step, count)
+    }
+    SectionCard {
+        if (done) {
+            Text(doneTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald700)
+            TextButton(onClick = { done = false; step = 0; count = 0; onProgress(0, 0) }) { Text("আবার পড়ব", color = Emerald800) }
+        } else {
+            val cur = steps[step]
+            Text("ধাপ ${Bn.num(step + 1)}/${Bn.num(steps.size)}" + if (steps.size > 1) " · পরেরটা: " + (steps.getOrNull(step + 1)?.bn ?: "শেষ") else "", fontSize = 13.sp, color = Muted)
+            if (cur.arabic.isNotBlank()) {
+                Text(cur.arabic, fontFamily = AmiriQuran, fontSize = if (cur.arabic.length > 40) 24.sp else 30.sp, color = Emerald800,
+                    textAlign = TextAlign.Center, lineHeight = 44.sp, modifier = Modifier.fillMaxWidth())
+                Text(cur.bn, fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            } else {
+                Text(cur.bn, fontSize = 24.sp, color = Emerald800, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Box(
+                    Modifier.size(170.dp).background(Emerald700, CircleShape).clickable { add(1) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(Bn.num(count), fontSize = 46.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("/ ${Bn.num(cur.count)} · ট্যাপ করুন", fontSize = 13.sp, color = Color(0xFFD8EDE3))
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                TextButton(onClick = { if (count > 0) { count--; onProgress(step, count) } }) { Text("− একটা কম", color = Muted) }
+                if (cur.count >= 50) TextButton(onClick = { add(10) }) { Text("+১০ (হাতের তাসবিহে গুনলে)", color = Muted) }
+                TextButton(onClick = { count = 0; onProgress(step, 0) }) { Text("আবার", color = Muted) }
+            }
+        }
     }
 }

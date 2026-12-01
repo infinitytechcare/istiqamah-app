@@ -184,6 +184,19 @@ fun AmalScreen(vm: AppVm, open: (String) -> Unit, requestUnlock: (() -> Unit) ->
         }
         Spacer(Modifier.height(12.dp))
 
+        // v0.20: উস্তাদের আমল আর তাবলিগ
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionCard(Modifier.weight(1f).clickable { open("wazifa") }) {
+                Text("📿 উস্তাদের আমল", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+                Text("নিজের ওজিফা, কাউন্টারসহ", fontSize = 12.sp, color = Muted)
+            }
+            SectionCard(Modifier.weight(1f).clickable { open("tabligh") }) {
+                Text("🕌 দাওয়াত ও তাবলিগ", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+                Text("৫ কাজ, গাশত, ৩ দিন", fontSize = 12.sp, color = Muted)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
         // v0.19: আমার পথ — কুরআনের পাঠ, যিকির, সংগ্রাম, আসল ঠিকানা এক জায়গায়
         SectionCard(Modifier.clickable { open("path") }) {
             Text("আমার পথ", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald800)
@@ -257,7 +270,7 @@ internal fun ScreenHeader(title: String, subtitle: String? = null, onBack: () ->
 // =====================================================================
 
 @Composable
-fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit) {
+fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit, onWazifa: (() -> Unit)? = null) {
     BackHandler(onBack = onBack)
     val items = remember(set) { vm.azkarItems(set) }
     val listState = rememberLazyListState()
@@ -287,6 +300,16 @@ fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit) {
                         if (index + 1 < items.size) scope.launch { listState.animateScrollToItem(index + 1) }
                     }
                     if (setDone) finished = true
+                }
+            }
+            // v0.20: নিজের উস্তাদের দেওয়া আমল — মাসনুন আযকারের পরে
+            if (onWazifa != null) item {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 10.dp).background(Color.White, RoundedCornerShape(18.dp))
+                        .clickable(onClick = onWazifa).padding(16.dp),
+                ) {
+                    Text("📿 উস্তাদের দেওয়া আমল ›", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Emerald800)
+                    Text("নিজের শায়খ/উস্তাদ যে যিকির ও সংখ্যা দিয়েছেন — গুনে গুনে", fontSize = 13.sp, color = Muted)
                 }
             }
             item {

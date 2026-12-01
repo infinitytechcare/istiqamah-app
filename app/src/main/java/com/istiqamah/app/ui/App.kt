@@ -90,11 +90,15 @@ fun App(
         r == "battery" -> BatteryGuide(vm, back)
         r != null && r.startsWith("azkar:") -> {
             val set = runCatching { AzkarSet.valueOf(r.removePrefix("azkar:")) }.getOrDefault(AzkarSet.MORNING)
-            AzkarScreen(vm, set, back)
+            AzkarScreen(vm, set, back, onWazifa = if (set == AzkarSet.MORNING || set == AzkarSet.EVENING) ({ open("wazifa") }) else null)
         }
         r == "muhasaba" -> MuhasabaScreen(vm, requestUnlock, back)
         // v0.19: আমার পথ
         r == "path" -> PathHubScreen(vm, open, back)
+        // v0.20
+        r == "wazifa" -> WazifaListScreen(vm, open, back)
+        r != null && r.startsWith("wazifa:") -> WazifaScreen(vm, r.removePrefix("wazifa:"), open) { route = "wazifa" }
+        r == "tabligh" -> TablighScreen(vm, open, back)
         r == "daily" -> DailyHelpersScreen(vm, open, back)
         r == "struggle" -> StruggleScreen(vm, requestUnlock, open, back)
         r == "qlessons" -> QuranLessonsScreen(vm, open, back)

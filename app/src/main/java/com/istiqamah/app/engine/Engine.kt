@@ -52,6 +52,8 @@ object Engine {
     const val EXTRA_DATE = "date"
 
     const val EXTRA_TEST = "test"
+    /** v0.20: একই দিনে একই ধরনের কয়েকটা ডাকের কোনটা (ওজিফা…) */
+    const val EXTRA_SLOT = "slot"
 
     private const val RC_RESCHEDULE = 1
     private const val RC_TEST = 2
@@ -469,6 +471,7 @@ object Engine {
             .putExtra(EXTRA_KIND, p.kind.name)
             .putExtra(EXTRA_PRAYER, p.prayer?.ordinal ?: -1)
             .putExtra(EXTRA_DATE, p.date.toString())
+            .putExtra(EXTRA_SLOT, p.slot)
         return PendingIntent.getBroadcast(ctx, requestCode, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
