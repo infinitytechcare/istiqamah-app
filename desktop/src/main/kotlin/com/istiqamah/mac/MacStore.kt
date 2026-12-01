@@ -140,6 +140,9 @@ class MacStore(private val dir: File = defaultDir()) {
             .put("sound", s.sound).put("launchAtLogin", s.launchAtLogin)
             .put("pausedFrom", s.pausedFrom?.toString() ?: JSONObject.NULL)
             .put("standHourly", s.standHourly)
+            .put("role", s.role.name)
+            .put("homeDays", JSONArray(s.homeDays.sorted().map { it.toString() }))
+            .put("route", s.route)
 
         private fun JSONObject.time(k: String, def: LocalTime?): LocalTime? =
             if (!has(k)) def else if (isNull(k)) null else runCatching { LocalTime.parse(getString(k)) }.getOrDefault(def)
@@ -166,6 +169,9 @@ class MacStore(private val dir: File = defaultDir()) {
                 sound = o.optBoolean("sound", d.sound),
                 launchAtLogin = o.optBoolean("launchAtLogin", d.launchAtLogin),
                 standHourly = o.optBoolean("standHourly", d.standHourly),
+                role = runCatching { MacRole.valueOf(o.getString("role")) }.getOrDefault(d.role),
+                homeDays = o.optJSONArray("homeDays")?.let { a -> (0 until a.length()).mapNotNull { i -> runCatching { LocalDate.parse(a.getString(i)) }.getOrNull() }.toSet() } ?: d.homeDays,
+                route = o.optBoolean("route", d.route),
                 pausedFrom = if (o.isNull("pausedFrom") || !o.has("pausedFrom")) null else runCatching { LocalDate.parse(o.getString("pausedFrom")) }.getOrNull(),
             )
         }

@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -153,29 +155,57 @@ private fun ApplicationScope.IstiqamahMac() {
     }
 
     app.fullScreen?.let { call ->
-        key(call.id) {
-            val device = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice }
-            val b = remember { device.defaultConfiguration.bounds }
+        key(call.id) { FullScreenWindows(app, call) }
+    }
+}
+
+/** একটা পর্দার পরিচয় আর সীমা — মনিটর লাগানো/খোলা হলে তালিকা বদলায় */
+private data class Screen(val id: String, val x: Int, val y: Int, val w: Int, val h: Int)
+
+private fun screens(): List<Screen> = runCatching {
+    GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.map { d ->
+        val b = d.defaultConfiguration.bounds
+        Screen(d.iDstring + "@" + b.x + "," + b.y, b.x, b.y, b.width, b.height)
+    }
+}.getOrDefault(emptyList())
+
+/**
+ * v1.4: পুরো পর্দার ডাক — প্রতিটি মনিটরে একটা করে সীমানাহীন, সবার ওপরে থাকা জানালা।
+ * আগে AWT-এর "এক্সক্লুসিভ ফুল স্ক্রিন" (setFullScreenWindow) ব্যবহার হতো — সেটা ডিসপ্লে দখল করে,
+ * আর বাড়তি মনিটর থাকলে ডাক শেষ হওয়ার পরও সেটা আটকে থাকত (খুলে আবার লাগানো পর্যন্ত)।
+ * এখন কোনো ডিসপ্লে দখল হয় না: জানালা বন্ধ হলেই সব মনিটর আগের মতো।
+ */
+@Composable
+private fun FullScreenWindows(app: MacApp, call: ActiveCall) {
+    var list by remember { mutableStateOf(screens()) }
+    // মনিটর লাগানো/খোলা হলে নতুন তালিকা
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(3_000)
+            val now = screens()
+            if (now.isNotEmpty() && now != list) list = now
+        }
+    }
+    val fallback = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
+    val shown = list.ifEmpty { listOf(Screen("main", fallback.x, fallback.y, fallback.width, fallback.height)) }
+    shown.forEach { sc ->
+        key(sc.id) {
             Window(
                 // ✕/Cmd+W দিয়ে বন্ধ হয় না — একটা বোতাম বেছে নিতে হয়
                 onCloseRequest = {}, title = "ইস্তিকামাহ",
                 undecorated = true, alwaysOnTop = true, resizable = false,
-                state = remember {
-                    WindowState(position = WindowPosition(b.x.dp, b.y.dp), size = DpSize(b.width.dp, b.height.dp))
-                },
+                state = remember { WindowState(position = WindowPosition(sc.x.dp, sc.y.dp), size = DpSize(sc.w.dp, sc.h.dp)) },
                 onPreviewKeyEvent = { e ->
                     // Esc, Cmd+W, Cmd+Q, Cmd+H, Cmd+M — কিছুই এই পর্দা সরায় না
                     e.key == Key.Escape || (e.isMetaPressed && (e.key == Key.W || e.key == Key.Q || e.key == Key.H || e.key == Key.M))
                 },
             ) {
                 LaunchedEffect(Unit) {
-                    // মেনু বার আর ডকসহ পুরো পর্দা
-                    runCatching { device.fullScreenWindow = window }
-                    bringToFront()
+                    runCatching { window.setBounds(sc.x, sc.y, sc.w, sc.h) }
+                    // প্রধান পর্দার জানালাটাই ফোকাস নেয়; বাকিগুলো সবার ওপরে থাকে (alwaysOnTop)
+                    if (sc == shown.first()) bringToFront() else runCatching { window.toFront() }
                 }
-                DisposableEffect(Unit) {
-                    onDispose { runCatching { if (device.fullScreenWindow == window) device.fullScreenWindow = null } }
-                }
+                // সব মনিটরেই একই বোতাম — যেদিকে তাকিয়ে আছেন সেখান থেকেই বেছে নিন
                 MacTheme { FullScreenCall(app, call) }
             }
         }

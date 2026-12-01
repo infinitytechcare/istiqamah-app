@@ -467,6 +467,6 @@ fun PrimeScreen(vm: AppVm, onBack: () -> Unit) {
 }
 
 /** v0.18: অফিসের সময় মিনিট ধরে বাছাই (Android-এর নিজস্ব ঘড়ি) */
-private fun pickTime(ctx: android.content.Context, cur: LocalTime, onPick: (LocalTime) -> Unit) {
+internal fun pickTime(ctx: android.content.Context, cur: LocalTime, onPick: (LocalTime) -> Unit) {
     android.app.TimePickerDialog(ctx, { _, h, m -> onPick(LocalTime.of(h, m)) }, cur.hour, cur.minute, false).show()
 }

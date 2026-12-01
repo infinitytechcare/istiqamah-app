@@ -109,7 +109,7 @@ object CallOverlay {
                                 Engine.snooze(ctx, date, prayer, NotifKind.STRONG_CALL)
                             }
                         },
-                        onPrayed = { s -> work(ctx, date, prayer) { Engine.checkIn(ctx, date, prayer, s) } },
+                        onPrayed = { s -> work(ctx, date, prayer) { Engine.checkInAndSync(ctx, date, prayer, s) } },
                     )
                 }
             }

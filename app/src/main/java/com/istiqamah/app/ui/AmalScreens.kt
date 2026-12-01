@@ -184,6 +184,13 @@ fun AmalScreen(vm: AppVm, open: (String) -> Unit, requestUnlock: (() -> Unit) ->
         }
         Spacer(Modifier.height(12.dp))
 
+        // v0.19: আমার পথ — কুরআনের পাঠ, যিকির, সংগ্রাম, আসল ঠিকানা এক জায়গায়
+        SectionCard(Modifier.clickable { open("path") }) {
+            Text("আমার পথ", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+            Text("এই সপ্তাহের কুরআনের পাঠ · নামাজ ও ঘুমের যিকির · আমার সংগ্রাম · আসল ঠিকানা", fontSize = 13.sp, color = Muted)
+        }
+        Spacer(Modifier.height(12.dp))
+
         SectionCard(Modifier.clickable { open("muhasaba") }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -206,6 +213,17 @@ fun AmalScreen(vm: AppVm, open: (String) -> Unit, requestUnlock: (() -> Unit) ->
                 Column(Modifier.weight(1f)) {
                     Text("গুনাহ ছাড়ার লড়াই", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald800)
                     Text("শুধু আপনার জন্য — লেখা এনক্রিপ্ট করা, ঢুকতে ফোনের লক", fontSize = 13.sp, color = Muted)
+                }
+                Icon(Icons.Outlined.Lock, null, tint = Muted)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        SectionCard(Modifier.clickable { open("struggle") }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("আমার সংগ্রাম", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+                    Text("নাটক-গান, রাত জাগা, রাগ, গীবত, হিংসা… — নিজের মতো পথ, চার সপ্তাহে", fontSize = 13.sp, color = Muted)
                 }
                 Icon(Icons.Outlined.Lock, null, tint = Muted)
             }

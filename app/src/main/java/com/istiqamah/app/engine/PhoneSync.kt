@@ -66,6 +66,13 @@ object PhoneSync {
     @Volatile private var lastChanged = false
 
     /**
+     * v0.19: শেষ [syncNow]-এ কোনো ম্যাক বলেছে "এখন এখানে কাজ চলছে, ডাক এখানেই দেখাব" —
+     * তাহলে ফোন নিজে আর বাজে না (ল্যাপটপে দিলে মোবাইলে নয়)।
+     */
+    @Volatile var macActive = false
+        private set
+
+    /**
      * এখনই সিঙ্ক — ব্লক করে, [budgetMs]-এর মধ্যে। যে ম্যাক এই Wi-Fi-তে আছে তার সাথে
      * (সবচেয়ে সম্প্রতি পাওয়াটা আগে চেষ্টা)। একাধিক পাওয়া গেলে সবার সাথে — ফোন সেতুর কাজ করে:
      * অফিসের ম্যাকের চিহ্ন ফোন হয়ে বাসার ম্যাকে যায়।
@@ -73,6 +80,7 @@ object PhoneSync {
     @Synchronized
     fun syncNow(ctx: Context, budgetMs: Long = 6000, only: String? = null): Result {
         lastChanged = false
+        macActive = false
         val prefs = Prefs(ctx)
         val all = prefs.syncPairs.filter { only == null || it.macId == only }
         if (all.isEmpty()) return Result.NOT_PAIRED
@@ -126,6 +134,7 @@ object PhoneSync {
         prefs.setSyncOk(pair.macId, true)
         prefs.setSyncAt(pair.macId, System.currentTimeMillis())
         r.optString("name", "").takeIf { it.isNotBlank() }?.let { prefs.setSyncMacName(pair.macId, it) }
+        if (r.optBoolean("active", false)) macActive = true
 
         val remote = SyncWire.parseEvents(r.optJSONArray("events")).filter { !it.date.isBefore(from) }
         val apply = SyncLog.toApply(local, remote)
@@ -162,6 +171,8 @@ object PhoneSync {
             method = ps.method, madhab = ps.madhab, adjust = ps.adjustMinutes,
             gender = p.gender, intensity = p.intensity, jamaat = p.jamaatSettings,
             work = hm.schedule, pausedFrom = p.pausedFrom,
+            homeDays = p.overrides.filterValues { it == com.istiqamah.app.core.DayOverride.HOME }.keys,
+            route = p.routeToActive,
         )
     }
 

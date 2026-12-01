@@ -292,7 +292,7 @@ fun AkhirahScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(enabled = pager.currentPage > 0, onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }) { Text("‹ আগের", color = Emerald800) }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { open("iman") }) { Text("ঈমানের পাঠ", color = Emerald700) }
+            TextButton(onClick = { open("asl") }) { Text("আসল ঠিকানা", color = Emerald700) }
             Spacer(Modifier.weight(1f))
             TextButton(enabled = pager.currentPage < Akhirah.CARDS.lastIndex, onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }) { Text("পরের ›", color = Emerald800) }
         }

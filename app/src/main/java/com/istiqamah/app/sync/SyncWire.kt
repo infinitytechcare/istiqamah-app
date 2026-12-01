@@ -45,6 +45,10 @@ data class SyncedSettings(
     val jamaat: JamaatSettings,
     val work: WorkSchedule,
     val pausedFrom: LocalDate?,
+    /** v0.19: "আজ ঘরে" বাছা দিনগুলো — অফিসের ম্যাক সেদিন চুপ, বাসার ম্যাক ডাকে */
+    val homeDays: Set<LocalDate> = emptySet(),
+    /** v0.19: যেখানে আছেন সেখানেই ডাক — ম্যাকে কাজ করলে ম্যাকে, নইলে ফোনে (একসাথে দুই জায়গায় নয়) */
+    val route: Boolean = true,
 )
 
 object SyncWire {
@@ -160,6 +164,8 @@ object SyncWire {
         .put("jamaat", jamaatJson(s.jamaat))
         .put("work", workJson(s.work))
         .put("pausedFrom", s.pausedFrom?.toString() ?: JSONObject.NULL)
+        .put("homeDays", JSONArray(s.homeDays.sorted().takeLast(14).map { it.toString() }))
+        .put("route", s.route)
 
     fun parseSettings(o: JSONObject?): SyncedSettings? = o?.let {
         runCatching {
@@ -177,6 +183,8 @@ object SyncWire {
                 jamaat = parseJamaat(o.getJSONObject("jamaat")),
                 work = parseWork(o.getJSONObject("work")),
                 pausedFrom = if (o.isNull("pausedFrom")) null else runCatching { LocalDate.parse(o.getString("pausedFrom")) }.getOrNull(),
+                homeDays = o.optJSONArray("homeDays")?.let { a -> (0 until minOf(a.length(), 30)).mapNotNull { i -> runCatching { LocalDate.parse(a.getString(i)) }.getOrNull() }.toSet() } ?: emptySet(),
+                route = o.optBoolean("route", true),
             )
         }.getOrNull()
     }
@@ -187,6 +195,11 @@ object SyncWire {
             .put("events", eventsJson(events))
             .put("settings", settings?.let { settingsJson(it) } ?: JSONObject.NULL)
 
-    fun response(name: String, events: List<LogEvent>, now: Long = System.currentTimeMillis()): JSONObject =
+    /**
+     * [active] — v0.19: এই মুহূর্তে কেউ এই ম্যাকে কাজ করছেন আর ম্যাকের ভূমিকা (বাসা/অফিস) অনুযায়ী
+     * ডাক এখানেই দেখানো হবে। ফোন তখন নিজে আর বাজে না।
+     */
+    fun response(name: String, events: List<LogEvent>, now: Long = System.currentTimeMillis(), active: Boolean = false): JSONObject =
         JSONObject().put("v", 1).put("ts", now).put("dev", "mac").put("name", name.take(40)).put("events", eventsJson(events))
+            .put("active", active)
 }

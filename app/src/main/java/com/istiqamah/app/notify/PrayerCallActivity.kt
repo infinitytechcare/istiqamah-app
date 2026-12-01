@@ -124,7 +124,7 @@ class PrayerCallActivity : ComponentActivity() {
                                 Engine.snooze(this, date, prayer, com.istiqamah.app.core.NotifKind.STRONG_CALL)
                             }
                         },
-                        onPrayed = { s -> act { Engine.checkIn(this, date, prayer, s) } },
+                        onPrayed = { s -> act { Engine.checkInAndSync(this, date, prayer, s) } },
                     )
                 }
             }
@@ -137,7 +137,7 @@ class PrayerCallActivity : ComponentActivity() {
                 if (priming) {
                     PrimingFlow(
                         onWudu = { act { Engine.wuduGoing(this, date, prayer) } },
-                        onPrayed = { act { Engine.checkIn(this, date, prayer, PrayerStatus.ALONE) } },
+                        onPrayed = { act { Engine.checkInAndSync(this, date, prayer, PrayerStatus.ALONE) } },
                         onClose = { priming = false },
                         dark = true,
                     )
@@ -149,7 +149,7 @@ class PrayerCallActivity : ComponentActivity() {
                         pledge = prefs.pledge,
                         why = prefs.pledgeWhy,
                         onWudu = { act { Engine.wuduGoing(this, date, prayer) } },
-                        onPrayed = { s -> act { Engine.checkIn(this, date, prayer, s) } },
+                        onPrayed = { s -> act { Engine.checkInAndSync(this, date, prayer, s) } },
                         onPrime = { priming = true },
                         onLater = { finish() },
                     )

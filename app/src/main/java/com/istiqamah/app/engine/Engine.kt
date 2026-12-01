@@ -76,7 +76,7 @@ object Engine {
     fun logs(ctx: Context, from: LocalDate, to: LocalDate): Map<LocalDate, DayLog> = LogStore.get(ctx).range(from, to)
 
     /** ইউজার একটা ওয়াক্ত লগ করলেন (অ্যাপ বা নোটিফিকেশন থেকে) */
-    fun checkIn(ctx: Context, date: LocalDate, prayer: Prayer, status: PrayerStatus?) {
+    fun checkIn(ctx: Context, date: LocalDate, prayer: Prayer, status: PrayerStatus?, sync: Boolean = true) {
         val store = LogStore.get(ctx)
         val old = store.day(date).status(prayer)
         store.setStatus(date, prayer, status)
@@ -86,8 +86,69 @@ object Engine {
         Notifier.cancelFor(ctx, date, prayer)
         cancelSnooze(ctx, date, prayer)
         reschedule(ctx)
+        cancelPoll(ctx, prayer)
+        // v0.19: নামাজের পর দুই মিনিটের তাসবিহ — শুধু আজকের, সময়মতো পড়া নামাজে
+        // (পরে পেছনের ওয়াক্তে চিহ্ন দিলে নয় — শুধু চলমান ওয়াক্তে)
+        if (status != null && status.prayed && status.onTime && date == today(ctx) &&
+            windows(ctx, date)?.firstOrNull { it.prayer == prayer }?.contains(now(ctx)) == true
+        ) Notifier.afterPrayerDhikr(ctx, date, prayer)
         // v0.14: ম্যাক জোড়া থাকলে সাথে সাথে জানিয়ে দিই — ম্যাকে আর ডাক বাজবে না
-        PhoneSync.syncAsync(ctx)
+        // (নোটিফিকেশনের বোতাম থেকে হলে রিসিভার নিজেই অপেক্ষা করে সিঙ্ক করে — [sync] = false)
+        if (sync) PhoneSync.syncAsync(ctx)
+    }
+
+    /**
+     * নোটিফিকেশন/পুরো পর্দার বোতাম থেকে চিহ্ন — একই থ্রেডে অপেক্ষা করে ম্যাককে জানাই।
+     * (পেছনের সিঙ্ক থ্রেড অনেক সময় মাঝপথে বন্ধ হয়ে যেত, তাই ফোনে দিলেও ম্যাকের ডাক থেকে যেত।)
+     */
+    fun checkInAndSync(ctx: Context, date: LocalDate, prayer: Prayer, status: PrayerStatus?) {
+        checkIn(ctx, date, prayer, status, sync = false)
+        if (PhoneSync.hasPairs(ctx)) runCatching { PhoneSync.syncNow(ctx, budgetMs = 4000) }
+    }
+
+    // ---------- v0.19: ডাক দেখানোর পর ম্যাকে চিহ্ন দেওয়া হলো কি না, খোঁজ ----------
+    const val ACTION_POLL = "com.istiqamah.app.SYNC_POLL"
+    const val EXTRA_SINCE = "since"
+    private const val POLL_OFFSET = 40_000_000
+    /** প্রথম ১০ মিনিট প্রতি মিনিটে, তারপর প্রতি ২ মিনিটে, ৪৫ মিনিট পর্যন্ত */
+    private const val POLL_FAST_MS = 60_000L
+    private const val POLL_SLOW_MS = 120_000L
+    private const val POLL_FAST_FOR_MS = 10 * 60_000L
+    private const val POLL_MAX_MS = 45 * 60_000L
+
+    private fun pollIntent(ctx: Context, date: LocalDate, prayer: Prayer, since: Long): PendingIntent {
+        val i = Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_POLL)
+            .putExtra(EXTRA_PRAYER, prayer.ordinal).putExtra(EXTRA_DATE, date.toString()).putExtra(EXTRA_SINCE, since)
+        return PendingIntent.getBroadcast(ctx, POLL_OFFSET + prayer.ordinal, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    /**
+     * নামাজের ডাক ফোনে দেখানো হলো আর ম্যাক জোড়া আছে — কিছুক্ষণ পরপর ম্যাক থেকে খবর নিই,
+     * যেন ম্যাকে "পড়েছি" দিলে ফোনের নোটিফিকেশন নিজে থেকেই সরে যায়।
+     */
+    fun schedulePoll(ctx: Context, date: LocalDate, prayer: Prayer, since: Long = System.currentTimeMillis()) {
+        if (!PhoneSync.hasPairs(ctx)) return
+        val nowMs = System.currentTimeMillis()
+        if (nowMs - since > POLL_MAX_MS) return
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        val step = if (nowMs - since < POLL_FAST_FOR_MS) POLL_FAST_MS else POLL_SLOW_MS
+        setAlarm(ctx, am, POLL_OFFSET + prayer.ordinal, nowMs + step, pollIntent(ctx, date, prayer, since))
+    }
+
+    fun cancelPoll(ctx: Context, prayer: Prayer) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        val i = Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_POLL)
+        PendingIntent.getBroadcast(ctx, POLL_OFFSET + prayer.ordinal, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE)
+            ?.let { am.cancel(it); it.cancel() }
+    }
+
+    /** খোঁজের অ্যালার্ম বাজলে: পড়া হয়ে গেলে বা ওয়াক্ত শেষ হলে থামি, নইলে সিঙ্ক করে আবার */
+    fun poll(ctx: Context, date: LocalDate, prayer: Prayer, since: Long) {
+        if (LogStore.get(ctx).day(date).status(prayer) != null) return
+        val w = windows(ctx, date)?.firstOrNull { it.prayer == prayer } ?: return
+        if (!now(ctx).isBefore(w.end)) return
+        runCatching { PhoneSync.syncNow(ctx, budgetMs = 3000) }
+        if (LogStore.get(ctx).day(date).status(prayer) == null) schedulePoll(ctx, date, prayer, since)
     }
 
     /** দিনে একবার ধাপ মূল্যায়ন */

@@ -78,6 +78,7 @@ fun App(
     // গোপন অংশ আবার তালাবদ্ধ হলে (অ্যাপ থেকে বের হলে) পর্দা বন্ধ
     LaunchedEffect(vm.privateUnlocked) {
         if (!vm.privateUnlocked && route == "sins") route = null
+        // "আমার সংগ্রাম" নিজেই তালার পর্দা দেখায় — খোলা থাকলেও তালা পড়লে ভেতরের লেখা সরে যায়
     }
 
     val open: (String) -> Unit = { r -> route = r }
@@ -92,6 +93,17 @@ fun App(
             AzkarScreen(vm, set, back)
         }
         r == "muhasaba" -> MuhasabaScreen(vm, requestUnlock, back)
+        // v0.19: আমার পথ
+        r == "path" -> PathHubScreen(vm, open, back)
+        r == "daily" -> DailyHelpersScreen(vm, open, back)
+        r == "struggle" -> StruggleScreen(vm, requestUnlock, open, back)
+        r == "qlessons" -> QuranLessonsScreen(vm, open, back)
+        r != null && r.startsWith("qlesson:") -> QuranLessonScreen(vm, r.removePrefix("qlesson:"), open) { route = "qlessons" }
+        r == "asl" -> AslThikanaScreen(vm, open, back)
+        r != null && r.startsWith("dhikr:") -> {
+            val set = runCatching { com.istiqamah.app.core.DhikrSet.valueOf(r.removePrefix("dhikr:")) }.getOrDefault(com.istiqamah.app.core.DhikrSet.AFTER_PRAYER_EASY)
+            DhikrScreen(vm, set, open, back)
+        }
         r == "sins" -> SinsScreen(vm, back)
         r == "weekly" -> WeeklyScreen(vm, back)
         r == "home" -> HomeAloneScreen(vm, open, back)

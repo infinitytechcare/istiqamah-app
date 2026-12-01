@@ -55,7 +55,20 @@ data class MacSettings(
     val pausedFrom: LocalDate? = null,
     /** v1.3: প্রতি ঘণ্টায় উঠে দাঁড়ানোর ডাক (শরীরের হক) */
     val standHourly: Boolean = true,
+    /** v1.4: এই ম্যাক কোথায় থাকে — অফিসের ম্যাক অফিসের সময়ে, বাসার ম্যাক তার বাইরে */
+    val role: MacRole = MacRole.ANY,
+    /** v1.4 (ফোন থেকে): "আজ ঘরে" বাছা দিনগুলো */
+    val homeDays: Set<LocalDate> = emptySet(),
+    /** v1.4 (ফোন থেকে): যেখানে কাজ চলছে শুধু সেখানেই ডাক */
+    val route: Boolean = true,
 )
+
+/** এই ম্যাক কোথায় */
+enum class MacRole(val bn: String, val hint: String) {
+    ANY("যেকোনো", "সব সময় ডাকবে"),
+    OFFICE("অফিসের", "শুধু অফিসের দিনে অফিসের সময়ে ডাকবে"),
+    HOME("বাসার", "অফিসের সময়ে চুপ, বাকি সময় ডাকবে"),
+}
 
 /** ম্যাকে ডাক কীভাবে দেখাবে */
 enum class MacAlert { BANNER, CALL, FULLSCREEN }
@@ -168,6 +181,48 @@ object MacEngine {
     const val STAND_EVERY_MIN = 60L
     /** এর বেশি সময় কিবোর্ড-মাউস ছোঁয়া না হলে ধরে নিই উঠে গেছেন */
     const val AWAY_SEC = 300L
+
+    /** এর কম সময় ধরে কীবোর্ড-মাউস চুপ থাকলে ধরে নিই এখন কেউ ম্যাকে কাজ করছেন */
+    const val ACTIVE_SEC = 120L
+    /** অফিসে পৌঁছানোর আগে আর ছুটির পরে কতক্ষণ অফিসের ম্যাক "অফিসের সময়" ধরে */
+    const val OFFICE_BEFORE_MIN = 60L
+    const val OFFICE_AFTER_MIN = 60L
+    /** ফোন এর মধ্যে একবারও সিঙ্ক করলে ধরে নিই ফোনও ডাকতে পারে */
+    const val PHONE_FRESH_MS = 3L * 24 * 60 * 60 * 1000
+
+    /** এখন অফিসের সময় কি না — অফিসের দিন, "আজ ঘরে" নয়, শুরুর ১ ঘণ্টা আগে থেকে ছুটির ১ ঘণ্টা পর পর্যন্ত */
+    fun officeHours(s: MacSettings, t: ZonedDateTime): Boolean {
+        val w = s.work
+        val d = t.toLocalDate()
+        if (!w.enabled || d.dayOfWeek !in w.days || d in s.homeDays) return false
+        val a = d.atTime(w.start).atZone(t.zone).minusMinutes(OFFICE_BEFORE_MIN)
+        val b = d.atTime(w.end).atZone(t.zone).plusMinutes(OFFICE_AFTER_MIN)
+        return !t.isBefore(a) && t.isBefore(b)
+    }
+
+    /** ভূমিকা অনুযায়ী এখন এই ম্যাকে ডাক চলে কি না (অফিসের সময়সূচি না থাকলে সব ম্যাকই ডাকে) */
+    fun roleAllows(s: MacSettings, t: ZonedDateTime): Boolean = when (s.role) {
+        MacRole.ANY -> true
+        MacRole.OFFICE -> !s.work.enabled || officeHours(s, t)
+        MacRole.HOME -> !officeHours(s, t)
+    }
+
+    /**
+     * নামাজের ডাক এই ম্যাকে দেখাব কি না:
+     *  • ভূমিকা না মিললে নয় (অফিসে থাকলে বাসার ম্যাক চুপ)
+     *  • "যেখানে আছেন সেখানে" চালু আর ফোন সম্প্রতি যুক্ত — তাহলে শুধু কেউ এখন ম্যাকে কাজ করলে;
+     *    নইলে ফোনই ডাকবে (একসাথে দুই জায়গায় নয়)
+     */
+    fun shouldAlert(s: MacSettings, t: ZonedDateTime, idleSec: Long, phoneSyncAt: Long, nowMs: Long = t.toInstant().toEpochMilli()): Boolean {
+        if (!roleAllows(s, t)) return false
+        val phoneFresh = phoneSyncAt > 0 && nowMs - phoneSyncAt < PHONE_FRESH_MS
+        if (!s.route || !phoneFresh) return true
+        return idleSec < ACTIVE_SEC
+    }
+
+    /** ফোনকে জানানো: এই মুহূর্তে ডাক এই ম্যাকেই দেখানো হবে */
+    fun activeForPhone(s: MacSettings, t: ZonedDateTime, idleSec: Long): Boolean =
+        s.route && roleAllows(s, t) && idleSec < ACTIVE_SEC
 
     /**
      * এখন উঠে দাঁড়ানোর ডাক দেব কি না: চালু, সকাল ৮টা–রাত ১০টা, শেষ ডাক/বিরতির পর এক ঘণ্টা,

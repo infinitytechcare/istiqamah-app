@@ -390,6 +390,16 @@ fun SettingsScreen(app: MacApp) {
             RadioList(Intensity.entries, s.intensity, { it.bn }, { it.desc }) { v -> app.update { it.copy(intensity = v) } }
         }
 
+        Section("এই ম্যাক কোথায় থাকে") {
+            RadioList(MacRole.entries, s.role, { it.bn + " ম্যাক" }, { it.hint }) { v -> app.update { it.copy(role = v) } }
+            Text(
+                if (app.pair.paired && s.route)
+                    "ফোন যুক্ত আছে: আপনি এই ম্যাকে কাজ করলে ডাক এখানে, ফোনে নয়; ম্যাক থেকে দূরে থাকলে শুধু ফোনে। (ফোনের \"যেখানে আছেন সেখানেই ডাক\" থেকে বদলানো যায়)"
+                else "অফিসের সময় আসে ফোনের অফিস রুটিন থেকে; \"আজ ঘরে\" বাছলে সেদিন অফিসের ম্যাক চুপ থাকে।",
+                style = MaterialTheme.typography.bodySmall, color = Muted,
+            )
+        }
+
         Section("ম্যাকে কীভাবে ডাকবে") {
             SwitchRow("কোণে ছোট জানালা", "ওয়াক্ত/জামাতের ডাক পর্দার কোণে — \"পড়েছি\" বা \"১০ মিনিট পরে\"", s.callWindow) { on -> app.update { it.copy(callWindow = on) } }
             SwitchRow("শেষ সতর্কতা পুরো পর্দায়", "ওয়াক্ত শেষের ২০ মিনিট আগে, তখনো না পড়লে", s.fullScreenLast) { on -> app.update { it.copy(fullScreenLast = on) } }

@@ -465,6 +465,53 @@ object Notifier {
                     )
                 }
             }
+            NotifKind.GAS_BEFORE, NotifKind.GAS_START, NotifKind.GAS_END_SOON -> {
+                val prefs = Prefs(ctx)
+                val g = prefs.gasSettings
+                val now = Engine.now(ctx)
+                val slot = com.istiqamah.app.core.Daily.gasSlotAt(g, now.toLocalTime().plusMinutes(if (kind == NotifKind.GAS_BEFORE) g.beforeMin.toLong() else 0)) ?: return
+                val range = "${Bn.time(slot.start)}–${Bn.time(slot.end)}"
+                val pr = Engine.windows(ctx, date)?.let { com.istiqamah.app.core.Daily.prayerInside(date, slot, it, now.zone) }
+                val prayerLine = pr?.let { "\n\n🕌 এর মাঝে ${it.bn}-এর ওয়াক্ত শুরু হবে — রান্নার ফাঁকে নামাজটা আগে সেরে নিন।" } ?: ""
+                when (kind) {
+                    NotifKind.GAS_BEFORE -> simple("🔥 ${Bn.num(g.beforeMin)} মিনিট পরে গ্যাস আসবে ($range)",
+                        "চাল-ডাল ধুয়ে, সবজি কেটে প্রস্তুত রাখুন — গ্যাসের সময়টা পুরো কাজে লাগবে।$prayerLine", "daily")
+                    NotifKind.GAS_START -> simple("🔥 গ্যাস এসেছে — $range",
+                        "বিসমিল্লাহ বলে রান্না শুরু করুন। পরিবারের জন্য রান্না করাও সদকা ও সওয়াবের কাজ।$prayerLine", "daily")
+                    else -> simple("⏳ ${Bn.num(g.endWarnMin)} মিনিট পরে গ্যাস চলে যাবে",
+                        "রান্না গুছিয়ে নিন; পানি গরম বা পরের বেলার কিছু থাকলে এখনই।", "daily")
+                }
+            }
+            NotifKind.FIT_TIME -> {
+                val prefs = Prefs(ctx)
+                val done = prefs.bodyLog[date].orEmpty()
+                if (com.istiqamah.app.core.BodyAct.STRENGTH in done) return
+                val p = com.istiqamah.app.core.Body.proofFor(date)
+                simple(
+                    "💪 ব্যায়ামের সময় — নিজের ঠিক করা সময়",
+                    "আজকের ${Bn.num(prefs.fitLevel.walkMin)} মিনিট — হাঁটা, ঘরোয়া ব্যায়াম বা স্ট্রেচ। শক্তিশালী মুমিন আল্লাহর কাছে বেশি প্রিয়।\n\n${p.text}\n— ${p.ref}",
+                    "body",
+                )
+            }
+            NotifKind.JUMUAH_DUROOD -> {
+                if (date.dayOfWeek != java.time.DayOfWeek.FRIDAY) return
+                if ("$date|DUROOD_80" in Prefs(ctx).dhikrDone) return
+                simple(
+                    "🤍 জুমার দিনের দরুদ — আসরের পর",
+                    "জুমার দিন বেশি বেশি দরুদ পড়ো, তোমাদের দরুদ আমার কাছে পেশ করা হয় (আবু দাউদ ১০৪৭, সহিহ)। আসরের পরের শেষ সময়টা দোয়া কবুলের মুহূর্ত (আবু দাউদ ১০৪৮)।\n\nট্যাপ করে গুনে গুনে পড়ুন।",
+                    "dhikr:DUROOD_80",
+                )
+            }
+            NotifKind.STRUGGLE_NIGHT -> {
+                // নাম কোথাও নেই — খুললে পিন চায়
+                if (Prefs(ctx).struggleCount == 0) return
+                simple("আজকের খোঁজ", com.istiqamah.app.core.Struggles.NEUTRAL_NIGHT, "struggle")
+            }
+            NotifKind.STRUGGLE_TRIGGER -> {
+                if (Prefs(ctx).struggleCount == 0) return
+                simple("একটু থামুন 🤍", com.istiqamah.app.core.Struggles.NEUTRAL_TRIGGER, "struggle")
+            }
+            NotifKind.AFTER_PRAYER_DHIKR -> Unit // চেক-ইনের পরে সরাসরি [afterPrayerDhikr]
             NotifKind.FIT_WALK -> {
                 val prefs = Prefs(ctx)
                 if (com.istiqamah.app.core.BodyAct.WALK in prefs.bodyLog[date].orEmpty()) return
@@ -537,6 +584,23 @@ object Notifier {
         }
     }
 
+    /**
+     * v0.19: নামাজে "পড়েছি" দেওয়ার পর ছোট, নীরব মনে করানো — ১০-১০-১০ তাসবিহ আর আয়াতুল কুরসি।
+     * "দুটি অভ্যাস সহজ, কিন্তু আমলকারী কম" (আবু দাউদ ৫০৬৫, তিরমিযি ৩৪১০)।
+     */
+    fun afterPrayerDhikr(ctx: Context, date: LocalDate, prayer: Prayer) {
+        if (!canPost(ctx) || !Prefs(ctx).dhikrAfterPrayer) return
+        createChannels(ctx)
+        val id = PlannedNotif(date, prayer, NotifKind.AFTER_PRAYER_DHIKR, Engine.now(ctx)).id
+        post(
+            ctx, id, CH_SUNNAH, "নামাজের পর দুই মিনিট 🤍",
+            "১০ সুবহানাল্লাহ, ১০ আলহামদুলিল্লাহ, ১০ আল্লাহু আকবার + আয়াতুল কুরসি",
+            "১০ বার সুবহানাল্লাহ, ১০ বার আলহামদুলিল্লাহ, ১০ বার আল্লাহু আকবার — জিহ্বায় দেড়শ, মিজানে দেড় হাজার (আবু দাউদ ৫০৬৫, তিরমিযি ৩৪১০)।\n" +
+                "আর আয়াতুল কুরসি — প্রতি ফরজ নামাজের পর পড়লে মৃত্যু ছাড়া জান্নাতের কোনো বাধা নেই (নাসায়ি আল-কুবরা, সহিহ)।\n\nট্যাপ করে গুনে গুনে পড়ুন।",
+            null, null, date, route = "dhikr:AFTER_PRAYER_EASY",
+        )
+    }
+
     /** সুন্নত দিনলিপির নোটিফিকেশন: শিরোনাম + একটা হাদিস + একটা বাস্তব পরামর্শ */
     private fun routine(ctx: Context, kind: NotifKind, date: LocalDate, id: Int) {
         val store = LogStore.get(ctx)
@@ -549,7 +613,7 @@ object Notifier {
             NotifKind.DINNER -> Quad("sunnah_dinner", "রাতের খাবারের সময়",
                 "ইশার আগে খেয়ে নিন — তাড়াতাড়ি ঘুমানো সহজ হবে। বিসমিল্লাহ, ডান হাত, পরিমিত।", null)
             NotifKind.SLEEP_PREP -> Quad("sunnah_sleep", "ঘুমের প্রস্তুতি — সুন্নত মেনে",
-                "ওযু, ডান কাতে শোয়া, তিন কুল ও আয়াতুল কুরসি — ট্যাপ করে ঘুমের আমল খুলুন।", "azkar:SLEEP")
+                "ওযু, ডান কাতে শোয়া, আয়াতুল কুরসি (সারা রাত পাহারা — বুখারি ২৩১১), তারপর ৩৩ সুবহানাল্লাহ, ৩৩ আলহামদুলিল্লাহ, ৩৪ আল্লাহু আকবার — ট্যাপ করে গুনে গুনে।", "dhikr:SLEEP")
             NotifKind.DUHA -> Quad("sunnah_duha", "ইশরাক/দোহার সময়",
                 "সূর্য উঠে গেছে — দুই রাকাত নফল পড়ে নিন।", null)
             NotifKind.TAHAJJUD -> Quad("sunnah_tahajjud", "তাহাজ্জুদের সময় — রাতের শেষ তৃতীয়াংশ",

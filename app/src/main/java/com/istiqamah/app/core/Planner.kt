@@ -135,7 +135,25 @@ enum class NotifKind(val isPrayer: Boolean, val priority: Int) {
     /** কাজ শুরুর নিয়ত */
     WORK_START(false, 1),
     /** কাজ শেষ — শুকরিয়া, সময়মতো বাড়ি */
-    WORK_END(false, 1);
+    WORK_END(false, 1),
+
+    // ---- v0.19: দৈনন্দিন সহায়ক, যিকির, সংগ্রাম ----
+    /** গ্যাস আসার আগে প্রস্তুতি */
+    GAS_BEFORE(false, 1),
+    /** গ্যাস আসার সময় */
+    GAS_START(false, 2),
+    /** গ্যাস যাওয়ার আগে — রান্না শেষ করুন */
+    GAS_END_SOON(false, 1),
+    /** পছন্দের সময়ে ব্যায়াম */
+    FIT_TIME(false, 1),
+    /** নামাজে চিহ্ন দেওয়ার পর — তাসবিহ ও আয়াতুল কুরসি (Planner নয়, সরাসরি) */
+    AFTER_PRAYER_DHIKR(false, 0),
+    /** জুমার দিন আসরের পর দরুদ */
+    JUMUAH_DUROOD(false, 2),
+    /** "আমার সংগ্রাম" — রাতের খোঁজ (নাম ছাড়া) */
+    STRUGGLE_NIGHT(false, 1),
+    /** "আমার সংগ্রাম" — ঝুঁকির সময়ের আগে মনে করানো (নাম ছাড়া) */
+    STRUGGLE_TRIGGER(false, 1);
 
     val isHomeNudge: Boolean get() = this == HOME_NUDGE_1 || this == HOME_NUDGE_2 || this == HOME_NUDGE_3
 
@@ -157,12 +175,15 @@ data class PlannedNotif(
     val prayer: Prayer?,
     val kind: NotifKind,
     val fireAt: ZonedDateTime,
+    /** v0.19: একই দিনে একই ধরনের একাধিক ডাক (গ্যাসের তিন স্লট…) আলাদা রাখতে, ০–৯ */
+    val slot: Int = 0,
 ) {
     /**
      * PendingIntent requestCode / নোটিফিকেশন আইডি — তারিখ+ওয়াক্ত+ধরন মিলে অনন্য, তাই বাতিলও করা যায়।
-     * সর্বোচ্চ ≈ ১ কোটি, তাই স্নুজ ও অ্যাকশনের অফসেটের সাথে মেলে না।
+     * স্লট ০ হলে সর্বোচ্চ ≈ ১ কোটি (আগের মতোই); স্লট থাকলে ১০ কোটির গুণিতক যোগ — স্নুজ (২ কোটি) ও
+     * পুরো পর্দার (৩ কোটি) অফসেটের সাথে মেলে না।
      */
-    val id: Int get() = ((date.toEpochDay() % 10_000).toInt() * 1000) + ((prayer?.ordinal ?: 9) * 100) + kind.ordinal
+    val id: Int get() = slot.coerceIn(0, 9) * 100_000_000 + ((date.toEpochDay() % 10_000).toInt() * 1000) + ((prayer?.ordinal ?: 9) * 100) + kind.ordinal
 }
 
 /** নামাজের বাইরের রিমাইন্ডারগুলোর চালু/বন্ধ ও সময় */
@@ -209,6 +230,15 @@ data class ExtraReminders(
     val workSchedule: WorkSchedule = WorkSchedule(),
     /** "আজ ঘরে" বাছা দিনগুলো — সেদিন অফিসের ডাক নয় */
     val dayOverrides: Map<LocalDate, DayOverride> = emptyMap(),
+    /** v0.19: গ্যাসের সময়সূচি; null = বন্ধ */
+    val gas: GasSettings? = null,
+    /** v0.19: পছন্দের সময়ে ব্যায়াম; null = বন্ধ */
+    val exercise: ExerciseTime? = null,
+    /** v0.19: জুমার দিন আসরের পর দরুদের ডাক */
+    val jumuahDurood: Boolean = false,
+    /** v0.19: "আমার সংগ্রাম" — রাতের খোঁজের সময় (null = বন্ধ) আর ঝুঁকির সময়গুলো */
+    val struggleNightAt: LocalTime? = null,
+    val struggleTriggers: Set<LocalTime> = emptySet(),
 )
 
 data class PlannerInput(
@@ -542,6 +572,18 @@ object Planner {
         val out = ArrayList<PlannedNotif>()
         ex.ilmAt?.let { t -> out += PlannedNotif(date, null, NotifKind.ILM_DAILY, date.atTime(t).atZone(w.getValue(Prayer.FAJR).start.zone)) }
         out += Rizq.plan(date, ex.workSchedule, ex.work, ex.dayOverrides[date] ?: DayOverride.AUTO, w.getValue(Prayer.FAJR).start.zone)
+        val zone = w.getValue(Prayer.FAJR).start.zone
+        ex.gas?.let { out += Daily.gasPlan(date, it, zone) }
+        ex.exercise?.let { e ->
+            Daily.exerciseAt(date, e, w.values.toList(), input.jamaat, zone)?.let { out += PlannedNotif(date, null, NotifKind.FIT_TIME, it) }
+        }
+        if (ex.jumuahDurood) {
+            Daily.jumuahDuroodAt(date, w.getValue(Prayer.ASR), input.jamaat[date to Prayer.ASR])?.let { out += PlannedNotif(date, null, NotifKind.JUMUAH_DUROOD, it) }
+        }
+        ex.struggleNightAt?.let { out += PlannedNotif(date, null, NotifKind.STRUGGLE_NIGHT, date.atTime(it).atZone(zone)) }
+        ex.struggleTriggers.sorted().take(3).forEachIndexed { i, t ->
+            out += PlannedNotif(date, null, NotifKind.STRUGGLE_TRIGGER, date.atTime(t).atZone(zone), slot = i)
+        }
         if (ex.walkAfterFajr) out += PlannedNotif(date, null, NotifKind.FIT_WALK, Body.walkTime(w.getValue(Prayer.FAJR), input.jamaat[date to Prayer.FAJR]?.at))
         if (ex.halaqaDay != null && date.dayOfWeek == ex.halaqaDay) out += PlannedNotif(date, null, NotifKind.FAMILY_HALAQA, w.getValue(Prayer.ISHA).start.plusMinutes(20))
         if (ex.kinDay != null && date.dayOfWeek == ex.kinDay) out += PlannedNotif(date, null, NotifKind.KIN_DAY, w.getValue(Prayer.MAGHRIB).start.plusMinutes(40))

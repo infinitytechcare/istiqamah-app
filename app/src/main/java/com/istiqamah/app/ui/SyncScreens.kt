@@ -146,12 +146,30 @@ fun MacSyncScreen(vm: AppVm, onBack: () -> Unit) {
 
             Spacer(Modifier.height(12.dp))
             SectionCard {
+                var route by remember { mutableStateOf(vm.prefs.routeToActive) }
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("যেখানে আছেন সেখানেই ডাক", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+                        Text(
+                            "ম্যাকে কাজ করলে ডাক শুধু ম্যাকে, দূরে থাকলে শুধু ফোনে। ম্যাকে \"এই ম্যাক কোথায়\" — বাসা/অফিস বেছে দিলে অফিসের সময়ে বাসার ম্যাক চুপ থাকে।",
+                            fontSize = 13.sp, color = Muted, lineHeight = 19.sp,
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = route,
+                        onCheckedChange = { route = it; vm.prefs.routeToActive = it; vm.settingsChanged() },
+                        colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Emerald700),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            SectionCard {
                 Text("কী মেলে, কী মেলে না", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Emerald800)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "✓ পাঁচ ওয়াক্তের চিহ্ন — দুই দিকেই। ফোনে দিলে সাথে সাথে ম্যাকে যায়; ম্যাকে দিলে ফোন ডাক বাজার ঠিক আগে খবর নেয়, তাই একই নামাজে দুই জায়গায় ডাক বাজে না।\n" +
+                    "✓ পাঁচ ওয়াক্তের চিহ্ন — দুই দিকেই। ফোনে দিলে সাথে সাথে ম্যাকে যায় আর ম্যাকের ডাক বন্ধ হয়; ম্যাকে দিলে ফোন এক মিনিটের মধ্যে খবর পেয়ে নিজের নোটিফিকেশন সরিয়ে নেয়।\n" +
                         "✓ জেলা, হিসাবের পদ্ধতি, জামাত, অফিসের সময় ও ডাকের মাত্রা — ফোন থেকে ম্যাকে।\n" +
-                        "✗ গুনাহের ট্র্যাকার, যাকাত, দেনা, ওসিয়ত, মুহাসাবা, প্রশ্নের খাতা — কখনো ফোনের বাইরে যায় না।",
+                        "✗ গুনাহের ট্র্যাকার, আমার সংগ্রাম, যাকাত, দেনা, ওসিয়ত, মুহাসাবা, প্রশ্নের খাতা — কখনো ফোনের বাইরে যায় না।",
                     fontSize = 14.sp, color = Ink, lineHeight = 22.sp,
                 )
                 Spacer(Modifier.height(6.dp))

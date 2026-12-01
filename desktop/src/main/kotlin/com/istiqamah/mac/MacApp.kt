@@ -128,7 +128,8 @@ class MacApp(private val store: MacStore = MacStore()) {
         pair = pair.copy(phoneId = phoneId, phoneName = req.optString("name", "ফোন").take(40), lastSyncAt = nowMs)
         runCatching { store.savePair(pair) }
         refresh(ZonedDateTime.now())
-        return SyncWire.response(MacNet.hostName(), events.filter { !it.date.isBefore(from) })
+        val active = MacEngine.activeForPhone(settings, ZonedDateTime.now(), MacSystem.idleSeconds())
+        return SyncWire.response(MacNet.hostName(), events.filter { !it.date.isBefore(from) }, active = active)
     }
 
     private fun refresh(t: ZonedDateTime) {
@@ -147,9 +148,12 @@ class MacApp(private val store: MacStore = MacStore()) {
         refresh(t)
         val logged = logged
         going.entries.removeIf { it.value.isBefore(t.minusHours(6)) }
-        for (n in MacEngine.due(settings, from, t, logged, going)) {
+        val due = MacEngine.due(settings, from, t, logged, going)
+        // v1.4: যেখানে আছেন শুধু সেখানে — ম্যাকে কেউ না থাকলে বা ভূমিকা না মিললে ফোনই ডাকবে
+        val here = due.isEmpty() || MacEngine.shouldAlert(settings, t, MacSystem.idleSeconds(), pair.lastSyncAt)
+        for (n in due) {
             val key = "${n.date}|${n.prayer}|${n.kind}"
-            if (fired.add(key)) fire(n)
+            if (fired.add(key) && here) fire(n)
         }
         // "১০ মিনিট পরে" — সময় হলে আবার, তবে ততক্ষণে পড়া হয়ে গেলে নয়
         val ready = snoozed.filter { !it.first.isAfter(t) }

@@ -165,6 +165,11 @@ class Prefs(context: Context) {
             work = if (workRemindOn && workEnabled) workReminders else null,
             workSchedule = homeMode.schedule,
             dayOverrides = overrides,
+            gas = if (gasOn) gasSettings else null,
+            exercise = if (exerciseOn) exerciseTime else null,
+            jumuahDurood = jumuahDurood,
+            struggleNightAt = if (struggleCount > 0) struggleNightAt else null,
+            struggleTriggers = if (struggleCount > 0) struggleTriggers else emptySet(),
         )
 
     // ---------- v0.3: সুন্নত দিনলিপি ----------
@@ -837,6 +842,129 @@ class Prefs(context: Context) {
     var fitLevel: com.istiqamah.app.core.FitLevel
         get() = com.istiqamah.app.core.FitLevel.entries.firstOrNull { it.name == sp.getString("fit_level", null) } ?: com.istiqamah.app.core.FitLevel.START
         set(v) = sp.edit().putString("fit_level", v.name).apply()
+
+    // ---------- v0.19: দৈনন্দিন সহায়ক ----------
+    /** রান্নার গ্যাসের সময়সূচির ডাক */
+    var gasOn: Boolean
+        get() = sp.getBoolean("gas_on", false)
+        set(v) = sp.edit().putBoolean("gas_on", v).apply()
+
+    var gasSettings: com.istiqamah.app.core.GasSettings
+        get() {
+            val raw = sp.getString("gas_slots", null)
+            val slots = raw?.split(';')?.mapNotNull { e ->
+                val p = e.split(',')
+                if (p.size < 3) return@mapNotNull null
+                val a = runCatching { LocalTime.parse(p[0]) }.getOrNull() ?: return@mapNotNull null
+                val b = runCatching { LocalTime.parse(p[1]) }.getOrNull() ?: return@mapNotNull null
+                com.istiqamah.app.core.GasSlot(a, b, p[2] == "1")
+            } ?: com.istiqamah.app.core.GasSettings.DEFAULT_SLOTS
+            return com.istiqamah.app.core.GasSettings(slots, sp.getInt("gas_before", 10), sp.getInt("gas_endwarn", 20))
+        }
+        set(v) = sp.edit()
+            .putString("gas_slots", v.slots.take(9).joinToString(";") { "${it.start},${it.end},${if (it.on) 1 else 0}" })
+            .putInt("gas_before", v.beforeMin.coerceIn(0, 60)).putInt("gas_endwarn", v.endWarnMin.coerceIn(0, 60)).apply()
+
+    /** পছন্দের সময়ে ব্যায়াম */
+    var exerciseOn: Boolean
+        get() = sp.getBoolean("ex_on", false)
+        set(v) = sp.edit().putBoolean("ex_on", v).apply()
+
+    var exerciseTime: com.istiqamah.app.core.ExerciseTime
+        get() = com.istiqamah.app.core.ExerciseTime(
+            LocalTime.of(sp.getInt("ex_h", 16), sp.getInt("ex_m", 30)),
+            (sp.getStringSet("ex_days", null)?.mapNotNull { runCatching { java.time.DayOfWeek.valueOf(it) }.getOrNull() }?.toSet())
+                ?: java.time.DayOfWeek.entries.toSet(),
+        )
+        set(v) = sp.edit().putInt("ex_h", v.at.hour).putInt("ex_m", v.at.minute).putStringSet("ex_days", v.days.map { it.name }.toSet()).apply()
+
+    // ---------- v0.19: যিকির ----------
+    /** নামাজে চিহ্ন দেওয়ার পর তাসবিহ-আয়াতুল কুরসির ছোট নোটিফিকেশন */
+    var dhikrAfterPrayer: Boolean
+        get() = sp.getBoolean("dhikr_after", true)
+        set(v) = sp.edit().putBoolean("dhikr_after", v).apply()
+
+    /** জুমার দিন আসরের পর দরুদের ডাক */
+    var jumuahDurood: Boolean
+        get() = sp.getBoolean("durood_on", true)
+        set(v) = sp.edit().putBoolean("durood_on", v).apply()
+
+    /** কোন দিন কোন যিকির শেষ হয়েছে ("2026-12-01|SLEEP") — শেষ ৬০ দিন */
+    var dhikrDone: Set<String>
+        get() = sp.getStringSet("dhikr_done", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("dhikr_done", v.sortedDescending().take(300).toSet()).apply()
+
+    fun markDhikr(d: LocalDate, key: String) { dhikrDone = dhikrDone + "$d|$key" }
+
+    // ---------- v0.19: ম্যাক-ফোনের ভাগাভাগি ----------
+    /** যেখানে আছেন সেখানেই ডাক — ম্যাকে কাজ করলে ম্যাকে, নইলে ফোনে */
+    var routeToActive: Boolean
+        get() = sp.getBoolean("route_active", true)
+        set(v) = sp.edit().putBoolean("route_active", v).apply()
+
+    // ---------- v0.19: "আমার সংগ্রাম" — সব এনক্রিপ্টেড, কখনো সিঙ্ক নয় ----------
+    var struggles: List<com.istiqamah.app.core.MyStruggle>
+        get() = runCatching {
+            val a = org.json.JSONArray(secret("struggles").ifEmpty { "[]" })
+            (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i)
+                val log = HashMap<LocalDate, Boolean>()
+                o.optJSONObject("log")?.let { l -> l.keys().forEach { k -> runCatching { log[LocalDate.parse(k)] = l.getBoolean(k) } } }
+                com.istiqamah.app.core.MyStruggle(
+                    id = o.getString("id"),
+                    key = o.optString("key").ifBlank { null },
+                    name = o.optString("name"),
+                    since = runCatching { LocalDate.parse(o.getString("since")) }.getOrDefault(LocalDate.now()),
+                    whenAt = o.optString("when").split(',').mapNotNull { n -> com.istiqamah.app.core.StruggleWhen.entries.firstOrNull { it.name == n } }.toSet(),
+                    goal = com.istiqamah.app.core.StruggleGoal.entries.firstOrNull { it.name == o.optString("goal") } ?: com.istiqamah.app.core.StruggleGoal.QUIT,
+                    triggerAt = o.optString("trig").ifBlank { null }?.let { runCatching { LocalTime.parse(it) }.getOrNull() },
+                    myPlan = o.optString("plan"),
+                    log = log,
+                )
+            }
+        }.getOrDefault(emptyList())
+        set(v) {
+            val a = org.json.JSONArray()
+            v.forEach { m ->
+                val keepLog = m.log.keys.sortedDescending().take(400).toSet()
+                a.put(org.json.JSONObject().put("id", m.id).put("key", m.key ?: "").put("name", m.name.take(80))
+                    .put("since", m.since.toString()).put("when", m.whenAt.joinToString(",") { it.name })
+                    .put("goal", m.goal.name).put("trig", m.triggerAt?.toString() ?: "").put("plan", m.myPlan.take(500))
+                    .put("log", org.json.JSONObject().also { l -> m.log.filterKeys { it in keepLog }.forEach { (d, b) -> l.put(d.toString(), b) } }))
+            }
+            setSecret("struggles", if (v.isEmpty()) "" else a.toString())
+            // নোটিফিকেশনের জন্য শুধু সময় আর সংখ্যা — নাম নয় (সাধারণ প্রেফে)
+            sp.edit().putInt("struggle_n", v.size)
+                .putStringSet("struggle_trig", v.mapNotNull { it.triggerAt?.toString() }.toSet()).apply()
+        }
+
+    /** কয়টা সংগ্রাম চলছে — নাম ছাড়া (রিমাইন্ডারের জন্য, পিন ছাড়াই পড়া যায়) */
+    val struggleCount: Int get() = sp.getInt("struggle_n", 0)
+
+    val struggleTriggers: Set<LocalTime>
+        get() = (sp.getStringSet("struggle_trig", emptySet()) ?: emptySet()).mapNotNull { runCatching { LocalTime.parse(it) }.getOrNull() }.toSet()
+
+    /** রাতের নিরপেক্ষ খোঁজ */
+    var struggleNightAt: LocalTime?
+        get() = if (sp.getBoolean("struggle_night_on", true)) LocalTime.of(sp.getInt("struggle_night_h", 22), sp.getInt("struggle_night_m", 15)) else null
+        set(v) {
+            if (v == null) sp.edit().putBoolean("struggle_night_on", false).apply()
+            else sp.edit().putBoolean("struggle_night_on", true).putInt("struggle_night_h", v.hour).putInt("struggle_night_m", v.minute).apply()
+        }
+
+    // ---------- v0.19: কুরআনের পাঠ ও আখিরাত ----------
+    var qLessonSince: LocalDate?
+        get() = sp.getString("qlesson_since", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        set(v) = sp.edit().putString("qlesson_since", v?.toString()).apply()
+
+    var qLessonsDone: Set<String>
+        get() = sp.getStringSet("qlesson_done", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("qlesson_done", v).apply()
+
+    /** "আমার আসল ঠিকানা"-র হিসাবের জন্য জন্মসাল (শুধু ফোনে) */
+    var birthYear: Int
+        get() = sp.getInt("birth_year", 0)
+        set(v) = sp.edit().putInt("birth_year", v).apply()
 
     /** ফজরের পর হাঁটার রিমাইন্ডার */
     var walkReminder: Boolean

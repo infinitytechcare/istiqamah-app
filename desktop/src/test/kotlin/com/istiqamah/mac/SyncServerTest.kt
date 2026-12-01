@@ -43,6 +43,25 @@ class SyncServerTest {
         assertEquals(s, SyncWire.parseSettings(JSONObject(SyncWire.settingsJson(s).toString())))
     }
 
+    @Test fun routingFieldsRoundTrip() {
+        val d = LocalDate.of(2026, 12, 1)
+        val s = SyncedSettings("ঢাকা", 23.81, 90.41, CalcMethod.KARACHI, AsrMadhab.HANAFI, listOf(0, 0, 0, 0, 0),
+            Gender.MALE, Intensity.STRONG, JamaatSettings(), WorkSchedule(), null, homeDays = setOf(d), route = false)
+        val back = SyncWire.parseSettings(JSONObject(SyncWire.settingsJson(s).toString()))!!
+        assertEquals(setOf(d), back.homeDays)
+        assertTrue(!back.route)
+        // পুরনো ফোন (ক্ষেত্র নেই) — ভাগাভাগি চালু ধরে নিই
+        val old = SyncWire.settingsJson(s).apply { remove("homeDays"); remove("route") }
+        assertTrue(SyncWire.parseSettings(old)!!.route)
+        assertTrue(SyncWire.response("Mac", emptyList(), active = true).getBoolean("active"))
+        assertTrue(!SyncWire.response("Mac", emptyList()).getBoolean("active"))
+        // ম্যাকের সেটিংসে বসে আর সংরক্ষণে টেকে
+        val mac = MacSettings().withPhone(back).copy(role = MacRole.OFFICE)
+        assertEquals(setOf(d), mac.homeDays)
+        val saved = MacStore.parseSettings(JSONObject(MacStore.settingsJson(mac).toString()))
+        assertEquals(MacRole.OFFICE, saved.role); assertEquals(setOf(d), saved.homeDays); assertTrue(!saved.route)
+    }
+
     @Test fun macAppMergesPhoneMarksAndSettings() {
         val app = MacApp(MacStore(Files.createTempDirectory("ist").toFile()))
         val today = LocalDate.now()

@@ -166,4 +166,37 @@ class MacEngineTest {
         assertTrue(MacEngine.nearPrayerCall(men, jam.minusMinutes(5), emptySet()))
         assertTrue(!MacEngine.nearPrayerCall(men, asr.minusHours(1), emptySet()))
     }
+
+    @Test fun roleAndActiveRouting() {
+        val work = com.istiqamah.app.core.WorkSchedule(enabled = true, days = setOf(java.time.DayOfWeek.SUNDAY), start = LocalTime.of(9, 30), end = LocalTime.of(18, 0))
+        val office = men.copy(work = work, role = MacRole.OFFICE)
+        val home = men.copy(work = work, role = MacRole.HOME)
+        val noon = day.atTime(13, 0).atZone(zone)
+        val night = day.atTime(20, 0).atZone(zone)
+        val early = day.atTime(8, 45).atZone(zone)
+        assertTrue(MacEngine.roleAllows(office, noon) && MacEngine.roleAllows(office, early))
+        assertTrue(!MacEngine.roleAllows(office, night) && MacEngine.roleAllows(home, night))
+        assertTrue(!MacEngine.roleAllows(home, noon))
+        // "আজ ঘরে" — অফিসের ম্যাক চুপ, বাসার ম্যাক ডাকে
+        assertTrue(!MacEngine.roleAllows(office.copy(homeDays = setOf(day)), noon))
+        assertTrue(MacEngine.roleAllows(home.copy(homeDays = setOf(day)), noon))
+        // ছুটির দিন (সোমবার নয় এখানে, শনিবার) — অফিসের ম্যাক চুপ
+        assertTrue(!MacEngine.roleAllows(office, day.minusDays(1).atTime(13, 0).atZone(zone)))
+        // অফিসের সময়সূচি না থাকলে সব ম্যাকই ডাকে
+        assertTrue(MacEngine.roleAllows(men.copy(role = MacRole.OFFICE, work = work.copy(enabled = false)), night))
+
+        val ms = noon.toInstant().toEpochMilli()
+        val freshPhone = ms - 60_000
+        // ফোন যুক্ত, কেউ ম্যাকে কাজ করছেন — ম্যাকে ডাক; দূরে থাকলে ফোনের দায়িত্ব
+        assertTrue(MacEngine.shouldAlert(office, noon, idleSec = 10, phoneSyncAt = freshPhone))
+        assertTrue(!MacEngine.shouldAlert(office, noon, idleSec = 600, phoneSyncAt = freshPhone))
+        // ফোন অনেক দিন যুক্ত হয়নি বা জোড়াই নেই — ম্যাকই ডাকবে
+        assertTrue(MacEngine.shouldAlert(office, noon, idleSec = 600, phoneSyncAt = 0))
+        assertTrue(MacEngine.shouldAlert(office, noon, idleSec = 600, phoneSyncAt = ms - MacEngine.PHONE_FRESH_MS - 1))
+        // ভাগাভাগি বন্ধ থাকলে আগের মতো দুই জায়গাতেই
+        assertTrue(MacEngine.shouldAlert(office.copy(route = false), noon, idleSec = 600, phoneSyncAt = freshPhone))
+        // অফিসে থাকলে বাসার ম্যাক কখনো নয়
+        assertTrue(!MacEngine.shouldAlert(home, noon, idleSec = 0, phoneSyncAt = 0))
+        assertTrue(MacEngine.activeForPhone(office, noon, 5) && !MacEngine.activeForPhone(office, noon, 500) && !MacEngine.activeForPhone(home, noon, 5))
+    }
 }

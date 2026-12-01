@@ -31,16 +31,29 @@ class AlarmReceiver : BroadcastReceiver() {
         val ctx = context.applicationContext
         when (intent.action) {
             ACTION_RESCHEDULE -> work { Engine.reschedule(ctx) }
+            Engine.ACTION_POLL -> work {
+                val p = intent.getIntExtra(Engine.EXTRA_PRAYER, -1).takeIf { it in 0..4 }?.let(Prayer::fromOrdinal) ?: return@work
+                val date = runCatching { LocalDate.parse(intent.getStringExtra(Engine.EXTRA_DATE)) }.getOrNull() ?: return@work
+                Engine.poll(ctx, date, p, intent.getLongExtra(Engine.EXTRA_SINCE, System.currentTimeMillis()))
+            }
             Engine.ACTION_ALARM -> work {
                 val kind = runCatching { NotifKind.valueOf(intent.getStringExtra(Engine.EXTRA_KIND) ?: "") }.getOrNull() ?: return@work
                 val p = intent.getIntExtra(Engine.EXTRA_PRAYER, -1).takeIf { it in 0..4 }?.let(Prayer::fromOrdinal)
                 val date = runCatching { LocalDate.parse(intent.getStringExtra(Engine.EXTRA_DATE)) }.getOrElse { Engine.today(ctx) }
                 val isTest = intent.getBooleanExtra(Engine.EXTRA_TEST, false)
                 // v0.14: ডাকের ঠিক আগে ম্যাক থেকে খবর নিই — ম্যাকে পড়া হয়ে গেলে ফোন আর বাজবে না
-                if (kind.isPrayer && p != null && !isTest && PhoneSync.hasPairs(ctx)) {
+                val paired = kind.isPrayer && p != null && !isTest && PhoneSync.hasPairs(ctx)
+                var macHasIt = false
+                if (paired) {
                     runCatching { PhoneSync.syncNow(ctx, budgetMs = 2500) }
+                    // v0.19: যেখানে আছেন সেখানেই — এই মুহূর্তে ম্যাকে কাজ চলছে, ডাক ম্যাকেই দেখাবে; ফোন চুপ
+                    macHasIt = PhoneSync.macActive && com.istiqamah.app.data.Prefs(ctx).routeToActive
                 }
-                Notifier.showFor(ctx, kind, p, date, isTest = intent.getBooleanExtra(Engine.EXTRA_TEST, false))
+                if (!macHasIt) {
+                    Notifier.showFor(ctx, kind, p, date, isTest = isTest)
+                    // ম্যাকে চিহ্ন দিলে ফোনের নোটিফিকেশন সরাতে কিছুক্ষণ পরপর খোঁজ
+                    if (paired && p != null) Engine.schedulePoll(ctx, date, p)
+                }
                 // নীরব রিমাইন্ডার: পরেরটা বসাতে পুরো হিসাব আবার
                 if (kind == NotifKind.SILENT_REPEAT || kind == NotifKind.STRONG_CALL) Engine.reschedule(ctx)
                 // ওয়াক্ত শুরু হলে উইজেটে "এখন …" দেখাই
@@ -82,7 +95,8 @@ class ActionReceiver : BroadcastReceiver() {
         when (intent.action) {
             ACTION_CHECKIN -> {
                 val status = PrayerStatus.fromCode(intent.getIntExtra(EXTRA_STATUS, 0)) ?: return
-                work { Engine.checkIn(ctx, date, prayer, status) }
+                // v0.19: রিসিভার শেষ হওয়ার আগেই ম্যাককে জানাই
+                work { Engine.checkInAndSync(ctx, date, prayer, status) }
             }
             ACTION_SNOOZE -> {
                 NotificationManagerCompat.from(ctx).cancel(PlannedNotif(date, prayer, kind, Engine.now(ctx)).id)
