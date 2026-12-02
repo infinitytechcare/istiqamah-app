@@ -62,6 +62,7 @@ android {
         unitTests.all {
             it.systemProperty("roborazzi.test.record", "true")
             it.maxHeapSize = "2g"
+            it.testLogging { showStandardStreams = true }
         }
     }
 }
