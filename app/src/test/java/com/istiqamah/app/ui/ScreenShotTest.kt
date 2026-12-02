@@ -1,0 +1,95 @@
+package com.istiqamah.app.ui
+
+import android.app.Application
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.istiqamah.app.core.DhikrSet
+import com.istiqamah.app.core.MyStruggle
+import com.istiqamah.app.core.StruggleWhen
+import com.istiqamah.app.core.TablighSettings
+import com.istiqamah.app.core.Wazifa
+import com.istiqamah.app.core.Wazifas
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+
+/**
+ * ছোট ফোনের মাপে (৩৬০dp চওড়া) নতুন পর্দাগুলোর ছবি — লেখা দুই লাইনে ভাঙছে কি না, বোতাম ঠিক জায়গায় কি না দেখতে।
+ * ছবি: app/build/shots/*.png (CI-তে PR থেকে রিলিজে তোলা হয়)
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h2200dp-xxhdpi")
+class ScreenShotTest {
+    @get:Rule val rule = createComposeRule()
+
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    private val vm by lazy { AppVm(app) }
+    private val noop: (String) -> Unit = {}
+
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        rule.setContent { IstiqamahTheme { content() } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/shots/android-$name.png")
+    }
+
+    @Test fun pathHub() = shot("path") { PathHubScreen(vm, noop) {} }
+
+    @Test fun dhikr() = shot("dhikr") { DhikrScreen(vm, DhikrSet.AFTER_PRAYER_EASY, noop) {} }
+
+    @Test fun durood() = shot("durood") { DhikrScreen(vm, DhikrSet.DUROOD_80, noop) {} }
+
+    @Test fun daily() {
+        vm.prefs.gasOn = true; vm.prefs.exerciseOn = true
+        shot("daily") { DailyHelpersScreen(vm, noop) {} }
+    }
+
+    @Test fun struggleLocked() = shot("struggle-locked") { StruggleScreen(vm, { }, noop) {} }
+
+    @Test fun struggleAdd() = shot("struggle-add") { StruggleAdd({}) {} }
+
+    @Test fun struggleDetail() {
+        val today = LocalDate.now()
+        val m = MyStruggle("x", "anger", "রাগ ও গালিগালাজ", today.minusDays(9), setOf(StruggleWhen.STRESS), triggerAt = LocalTime.of(21, 30),
+            log = mapOf(today to false, today.minusDays(1) to true, today.minusDays(2) to true))
+        shot("struggle-detail") { StruggleDetail(m, today, noop, {}, {}, {}) }
+    }
+
+    @Test fun quranLesson() = shot("qlesson") { QuranLessonScreen(vm, "asr", noop) {} }
+
+    @Test fun asl() {
+        vm.prefs.birthYear = 1990
+        shot("asl") { AslThikanaScreen(vm, noop) {} }
+    }
+
+    @Test fun wazifaList() {
+        vm.prefs.wazifas = listOf(Wazifa("a", "প্রথম সবক", Wazifas.EXAMPLE, "শায়খের নাম", listOf(LocalTime.of(6, 30), LocalTime.of(18, 30))))
+        shot("wazifa-list") { WazifaListScreen(vm, noop) {} }
+    }
+
+    @Test fun wazifaEditor() = shot("wazifa-editor") {
+        WazifaEditor(Wazifa("a", "প্রথম সবক", Wazifas.EXAMPLE, "", listOf(LocalTime.of(6, 30), LocalTime.of(18, 30))), false, {}, {}, {})
+    }
+
+    @Test fun wazifaCounter() {
+        vm.prefs.wazifas = listOf(Wazifa("a", "প্রথম সবক", Wazifas.EXAMPLE))
+        shot("wazifa-counter") { WazifaScreen(vm, "a", noop) {} }
+    }
+
+    @Test fun tabligh() {
+        vm.prefs.tabligh = TablighSettings(enabled = true, gashtOwn = LocalDate.now().dayOfWeek, gashtNear = DayOfWeek.THURSDAY,
+            khurujStart = LocalDate.now().plusDays(5))
+        shot("tabligh") { TablighScreen(vm, noop) {} }
+    }
+
+    @Test fun amal() = shot("amal") { AmalScreen(vm, noop) { } }
+}

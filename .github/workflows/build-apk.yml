@@ -34,6 +34,16 @@ jobs:
           chmod +x gradlew
           ./gradlew testDebugUnitTest --no-daemon --stacktrace
 
+      # PR-এ নতুন পর্দাগুলোর ছবি (৩৬০dp ফোনের মাপে) — ডিজাইন যাচাইয়ের জন্য পুরনো স্ক্রিনশট রিলিজে
+      - name: Upload Android screenshots
+        if: github.event_name == 'pull_request' && always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls app/build/shots/*.png 2>/dev/null || { echo "no shots"; exit 0; }
+          gh release view mac-ci-shots >/dev/null 2>&1 || gh release create mac-ci-shots --prerelease --target main --title "CI screenshots" --notes "শুধু ডিজাইন যাচাইয়ের ছবি — ইনস্টলের জন্য নয়"
+          gh release upload mac-ci-shots app/build/shots/*.png --clobber
+
       # PR-এ শুধু টেস্ট; রিলিজ APK শুধু main ব্রাঞ্চে
       - name: Restore signing key
         if: github.event_name != 'pull_request'

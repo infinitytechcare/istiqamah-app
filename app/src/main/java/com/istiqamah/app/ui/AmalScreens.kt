@@ -185,15 +185,14 @@ fun AmalScreen(vm: AppVm, open: (String) -> Unit, requestUnlock: (() -> Unit) ->
         Spacer(Modifier.height(12.dp))
 
         // v0.20: উস্তাদের আমল আর তাবলিগ
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionCard(Modifier.weight(1f).clickable { open("wazifa") }) {
-                Text("📿 উস্তাদের আমল", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Emerald800)
-                Text("নিজের ওজিফা, কাউন্টারসহ", fontSize = 12.sp, color = Muted)
-            }
-            SectionCard(Modifier.weight(1f).clickable { open("tabligh") }) {
-                Text("🕌 দাওয়াত ও তাবলিগ", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Emerald800)
-                Text("৫ কাজ, গাশত, ৩ দিন", fontSize = 12.sp, color = Muted)
-            }
+        SectionCard(Modifier.clickable { open("wazifa") }) {
+            Text("উস্তাদের দেওয়া আমল", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+            Text("নিজের শায়খ/উস্তাদের যিকির ও সংখ্যা — কাউন্টারসহ", fontSize = 13.sp, color = Muted)
+        }
+        Spacer(Modifier.height(12.dp))
+        SectionCard(Modifier.clickable { open("tabligh") }) {
+            Text("দাওয়াত ও তাবলিগ", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+            Text("মসজিদের ৫ কাজ · সপ্তাহে ২ গাশত · মাসে ৩ দিন", fontSize = 13.sp, color = Muted)
         }
         Spacer(Modifier.height(12.dp))
 

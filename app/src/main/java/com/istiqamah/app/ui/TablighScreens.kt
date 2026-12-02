@@ -120,7 +120,7 @@ fun WazifaListScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         return
     }
 
-    TPage("উস্তাদের দেওয়া আমল", "নিজের শায়খ/উস্তাদের ওজিফা — গুনে গুনে", onBack) {
+    TPage("উস্তাদের দেওয়া আমল", "নিজের উস্তাদের ওজিফা", onBack) {
         SectionCard { TSub(Wazifas.NOTE) }
         Spacer(Modifier.height(12.dp))
         list.forEach { w ->
@@ -133,7 +133,7 @@ fun WazifaListScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
                         Text(w.items.joinToString(" · ") { "${Bn.num(it.count)} ${it.text}" }, fontSize = 14.sp, color = Ink, lineHeight = 21.sp)
                         if (w.times.isNotEmpty()) TSub("ডাক: " + w.times.joinToString(", ") { Bn.time(it) })
                     }
-                    TextButton(onClick = { editing = w }) { Text("বদলান", color = Emerald700) }
+                    TextButton(onClick = { editing = w }, contentPadding = TightPad) { Text("বদলান", color = Emerald700, maxLines = 1) }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -152,7 +152,7 @@ fun WazifaListScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WazifaEditor(start: Wazifa, isNew: Boolean, onSave: (Wazifa) -> Unit, onDelete: () -> Unit, onBack: () -> Unit) {
+internal fun WazifaEditor(start: Wazifa, isNew: Boolean, onSave: (Wazifa) -> Unit, onDelete: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var title by remember { mutableStateOf(start.title) }
     var from by remember { mutableStateOf(start.from) }
@@ -169,16 +169,16 @@ private fun WazifaEditor(start: Wazifa, isNew: Boolean, onSave: (Wazifa) -> Unit
         SectionCard {
             THead("যিকিরগুলো — ক্রম অনুযায়ী")
             items.forEachIndexed { i, it ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(it.text, { t -> items[i] = items[i].copy(text = t.take(80)) }, label = { Text("যিকির") }, singleLine = true, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                    OutlinedTextField(it.text, { t -> items[i] = items[i].copy(text = t.take(80)) }, label = { Text("যিকির ${Bn.num(i + 1)}") }, singleLine = true, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(6.dp))
                     OutlinedTextField(
                         if (it.count == 0) "" else it.count.toString(),
                         { t -> items[i] = items[i].copy(count = t.filter { c -> c.isDigit() }.take(5).toIntOrNull() ?: 0) },
-                        label = { Text("বার") }, singleLine = true, modifier = Modifier.width(90.dp),
+                        label = { Text("বার") }, singleLine = true, modifier = Modifier.width(78.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
-                    TextButton(onClick = { items.removeAt(i) }) { Text("✕", color = Muted) }
+                    RemoveButton { items.removeAt(i) }
                 }
             }
             if (items.size < Wazifas.MAX_ITEMS) {
@@ -188,7 +188,7 @@ private fun WazifaEditor(start: Wazifa, isNew: Boolean, onSave: (Wazifa) -> Unit
                 }
                 TextButton(onClick = { items.add(WazifaItem("", 100)) }) { Text("+ নিজে লিখে যোগ", color = Emerald700) }
                 if (items.isEmpty()) TextButton(onClick = { items.addAll(Wazifas.EXAMPLE) }) {
-                    Text("উদাহরণ: ২০০ লা ইলাহা ইল্লাল্লাহ, ২০০ আল্লাহ, ১০০ দরুদ ›", color = Emerald700)
+                    Text("উদাহরণ দিয়ে শুরু (২০০-২০০-১০০) ›", color = Emerald700)
                 }
             }
         }
@@ -200,10 +200,10 @@ private fun WazifaEditor(start: Wazifa, isNew: Boolean, onSave: (Wazifa) -> Unit
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { pickTime(ctx, t) { n -> times[i] = n } }) { Text(Bn.time(t), color = Emerald800, fontSize = 16.sp) }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { times.removeAt(i) }) { Text("✕", color = Muted) }
+                    RemoveButton { times.removeAt(i) }
                 }
             }
-            if (times.size < 3) TextButton(onClick = { pickTime(ctx, LocalTime.of(18, 30)) { times.add(it) } }) { Text("+ সময় যোগ (সকাল/সন্ধ্যা…)", color = Emerald700) }
+            if (times.size < 3) TextButton(onClick = { pickTime(ctx, LocalTime.of(18, 30)) { times.add(it) } }, contentPadding = TightPad) { Text("+ সময় যোগ করুন", color = Emerald700) }
             TSub("সময় না দিলে ডাক আসবে না — শুধু অ্যাপে কাউন্টার থাকবে। আজ পূর্ণ হলে সেদিন আর ডাকবে না।")
         }
         Spacer(Modifier.height(12.dp))
@@ -267,7 +267,7 @@ fun TablighScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
     fun set(n: TablighSettings) { p.tabligh = n; v++; vm.settingsChanged() }
     val todayDone = log[today].orEmpty()
 
-    TPage("দাওয়াত ও তাবলিগ", "মসজিদ আবাদের মেহনত — ৫ কাজ, গাশত, আল্লাহর রাস্তায় বের হওয়া", onBack) {
+    TPage("দাওয়াত ও তাবলিগ", "মসজিদ আবাদের মেহনত", onBack) {
         SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -306,11 +306,15 @@ fun TablighScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
             }
             HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Color(0xFFE6E0D2))
             val m = mins[today] ?: 0
-            Text("দাওয়াতের মেহনত আজ: ${Bn.num(m)} / ${Bn.num(s.mehnatTargetMin)} মিনিট", fontSize = 16.sp, color = Ink)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("দাওয়াতের মেহনত আজ", fontSize = 16.sp, color = Ink)
+            Text("${Bn.num(m)} / ${Bn.num(s.mehnatTargetMin)} মিনিট", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (m >= s.mehnatTargetMin) Emerald700 else Emerald800)
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(-15, 15, 30, 60).forEach { d ->
-                    OutlinedButton(onClick = { p.mehnatMin = mins + (today to (m + d).coerceIn(0, 900)); v++ }) {
-                        Text((if (d > 0) "+" else "−") + Bn.num(kotlin.math.abs(d)), color = Emerald800)
+                    OutlinedButton(
+                        onClick = { p.mehnatMin = mins + (today to (m + d).coerceIn(0, 900)); v++ },
+                        modifier = Modifier.weight(1f), contentPadding = TightPad,
+                    ) {
+                        Text((if (d > 0) "+" else "−") + Bn.num(kotlin.math.abs(d)), color = Emerald800, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -351,8 +355,8 @@ fun TablighScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
                 val ym = YearMonth.from(s.khurujStart)
                 if (ym !in kdone) Button(
                     onClick = { p.khurujDone = kdone + ym; v++ },
-                    colors = ButtonDefaults.buttonColors(containerColor = Emerald700), modifier = Modifier.padding(top = 6.dp),
-                ) { Text("আলহামদুলিল্লাহ — বের হওয়া সম্পন্ন") }
+                    colors = ButtonDefaults.buttonColors(containerColor = Emerald700), modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                ) { Text("বের হওয়া সম্পন্ন ✓") }
             }
             Spacer(Modifier.height(6.dp))
             Text("প্রস্তুতি", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Gold)
@@ -381,10 +385,10 @@ fun TablighScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
             THead("দৈনিক কাজের ডাক")
             PrayerPick("মসজিদে মাশওয়ারা — কোন নামাজের পর", s.mashwaraAfter) { set(s.copy(mashwaraAfter = it)) }
             PrayerPick("মসজিদে তালিম — কোন নামাজের পর", s.talimMasjidAfter) { set(s.copy(talimMasjidAfter = it)) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("ঘরে তালিম: " + (s.talimHomeAt?.let { Bn.time(it) } ?: "ডাক নেই"), fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
-                TextButton(onClick = { pickTime(ctx, s.talimHomeAt ?: LocalTime.of(21, 0)) { set(s.copy(talimHomeAt = it)) } }) { Text("বদলান", color = Emerald700) }
-                if (s.talimHomeAt != null) TextButton(onClick = { set(s.copy(talimHomeAt = null)) }) { Text("বন্ধ", color = Muted) }
+            Text("ঘরে তালিম: " + (s.talimHomeAt?.let { Bn.time(it) } ?: "ডাক নেই"), fontSize = 14.sp, color = Ink, modifier = Modifier.padding(top = 6.dp))
+            Row {
+                TextButton(onClick = { pickTime(ctx, s.talimHomeAt ?: LocalTime.of(21, 0)) { set(s.copy(talimHomeAt = it)) } }, contentPadding = TightPad) { Text("সময় বদলান", color = Emerald700) }
+                if (s.talimHomeAt != null) TextButton(onClick = { set(s.copy(talimHomeAt = null)) }, contentPadding = TightPad) { Text("ডাক বন্ধ", color = Muted) }
             }
             Text("দৈনিক মেহনতের লক্ষ্য", fontSize = 14.sp, color = Ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
