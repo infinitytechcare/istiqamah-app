@@ -24,7 +24,7 @@ import java.time.LocalTime
 
 /**
  * ছোট ফোনের মাপে (৩৬০dp চওড়া) নতুন পর্দাগুলোর ছবি — লেখা দুই লাইনে ভাঙছে কি না, বোতাম ঠিক জায়গায় কি না দেখতে।
- * ছবি: app/build/shots/*.png (CI-তে PR থেকে রিলিজে তোলা হয়)
+ * ছবি যায় app/build/shots ফোল্ডারে (CI-তে PR থেকে রিলিজে তোলা হয়)
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
