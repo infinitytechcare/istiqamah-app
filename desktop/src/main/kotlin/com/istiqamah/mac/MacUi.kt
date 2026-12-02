@@ -411,6 +411,23 @@ fun SettingsScreen(app: MacApp) {
             SwitchRow("ম্যাক চালু হলে নিজে থেকে চালু", null, s.launchAtLogin) { on -> app.update { it.copy(launchAtLogin = on) } }
         }
 
+        Section("অ্যাপ রিস্টার্ট") {
+            SwitchRow(
+                "মেনু বারে রিস্টার্টের বোতাম",
+                "আটকে গেলে এক ক্লিকে বন্ধ করে আবার চালু — এখন: " + RestartApps.LIST.joinToString { it.name },
+                s.restartApps,
+            ) { on -> app.update { it.copy(restartApps = on) } }
+            if (s.restartApps) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (a in RestartApps.LIST) {
+                        OutlinedButton(onClick = { app.restartApp(a) }, enabled = app.restarting == null) {
+                            Text(if (app.restarting == a.name) "রিস্টার্ট হচ্ছে…" else "🔄 ${a.name} এখনই রিস্টার্ট")
+                        }
+                    }
+                }
+            }
+        }
+
         Text(
             "সব তথ্য শুধু এই ম্যাকে থাকে (~/Library/Application Support/Istiqamah)। কোনো সার্ভারে কিছু যায় না।",
             style = MaterialTheme.typography.bodySmall, color = Muted,

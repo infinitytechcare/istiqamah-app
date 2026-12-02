@@ -112,6 +112,14 @@ private fun ApplicationScope.IstiqamahMac() {
             Item("আজকের নামাজ…", onClick = { app.showToday = true })
             Item("সেটিংস…", onClick = { app.showSettings = true })
             Item(if (app.pair.paired) "ফোন: ${app.pair.phoneName ?: "জোড়া লাগানো"} ✓" else "ফোনের সাথে সিঙ্ক…", onClick = { app.showPair = true })
+            // v1.4.2: সেটিংসে চালু থাকলে — আটকে যাওয়া অ্যাপ এক ক্লিকে বন্ধ করে আবার চালু
+            if (app.settings.restartApps) {
+                Separator()
+                for (a in RestartApps.LIST) {
+                    val busy = app.restarting == a.name
+                    Item(if (busy) "🔄 ${a.name} রিস্টার্ট হচ্ছে…" else "🔄 ${a.name} রিস্টার্ট করুন", enabled = app.restarting == null, onClick = { app.restartApp(a) })
+                }
+            }
             Separator()
             Item("বন্ধ করুন", enabled = !app.blocking, onClick = { exitApplication() })
         },

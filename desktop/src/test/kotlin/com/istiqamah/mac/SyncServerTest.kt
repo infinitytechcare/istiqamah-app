@@ -60,6 +60,10 @@ class SyncServerTest {
         assertEquals(setOf(d), mac.homeDays)
         val saved = MacStore.parseSettings(JSONObject(MacStore.settingsJson(mac).toString()))
         assertEquals(MacRole.OFFICE, saved.role); assertEquals(setOf(d), saved.homeDays); assertTrue(!saved.route)
+        // v1.4.2: রিস্টার্টের বোতাম সংরক্ষণে টেকে, শুরুতে বন্ধ
+        assertTrue(!MacSettings().restartApps)
+        assertTrue(MacStore.parseSettings(JSONObject(MacStore.settingsJson(mac.copy(restartApps = true)).toString())).restartApps)
+        assertEquals("com.skillbrains.lightshot", RestartApps.LIST.single().bundleId)
     }
 
     @Test fun macAppMergesPhoneMarksAndSettings() {

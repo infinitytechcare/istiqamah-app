@@ -143,6 +143,7 @@ class MacStore(private val dir: File = defaultDir()) {
             .put("role", s.role.name)
             .put("homeDays", JSONArray(s.homeDays.sorted().map { it.toString() }))
             .put("route", s.route)
+            .put("restartApps", s.restartApps)
 
         private fun JSONObject.time(k: String, def: LocalTime?): LocalTime? =
             if (!has(k)) def else if (isNull(k)) null else runCatching { LocalTime.parse(getString(k)) }.getOrDefault(def)
@@ -172,6 +173,7 @@ class MacStore(private val dir: File = defaultDir()) {
                 role = runCatching { MacRole.valueOf(o.getString("role")) }.getOrDefault(d.role),
                 homeDays = o.optJSONArray("homeDays")?.let { a -> (0 until a.length()).mapNotNull { i -> runCatching { LocalDate.parse(a.getString(i)) }.getOrNull() }.toSet() } ?: d.homeDays,
                 route = o.optBoolean("route", d.route),
+                restartApps = o.optBoolean("restartApps", d.restartApps),
                 pausedFrom = if (o.isNull("pausedFrom") || !o.has("pausedFrom")) null else runCatching { LocalDate.parse(o.getString("pausedFrom")) }.getOrNull(),
             )
         }

@@ -272,6 +272,25 @@ class MacApp(private val store: MacStore = MacStore()) {
 
     fun closeToast() { toast = null }
 
+    /** v1.4.2: মেনু থেকে অ্যাপ রিস্টার্ট — আলাদা থ্রেডে, শেষে ছোট কার্ডে ফল */
+    var restarting by mutableStateOf<String?>(null); private set
+
+    fun restartApp(a: RestartApp) {
+        if (restarting != null) return
+        restarting = a.name
+        Thread {
+            val code = MacSystem.restartApp(a.bundleId)
+            onUiThread {
+                restarting = null
+                toast = when (code) {
+                    0 -> MacToast(nextId++, "🔄 ${a.name} রিস্টার্ট হয়েছে", "বন্ধ করে আবার চালু করা হলো।")
+                    3 -> MacToast(nextId++, "${a.name} পাওয়া যায়নি", "এই ম্যাকে ${a.name} ইনস্টল করা আছে কি না দেখুন।")
+                    else -> MacToast(nextId++, "${a.name} রিস্টার্ট হয়নি", "আবার চেষ্টা করুন, বা অ্যাপটা নিজে বন্ধ করে খুলুন।")
+                }
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
     /** CI-তে স্ক্রিনশটের জন্য (ISTIQAMAH_DEMO=today|settings|call|full) */
     fun demo(mode: String) {
         val t = ZonedDateTime.now()

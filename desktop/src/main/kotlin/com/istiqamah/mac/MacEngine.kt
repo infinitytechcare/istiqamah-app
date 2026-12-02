@@ -61,7 +61,17 @@ data class MacSettings(
     val homeDays: Set<LocalDate> = emptySet(),
     /** v1.4 (ফোন থেকে): যেখানে কাজ চলছে শুধু সেখানেই ডাক */
     val route: Boolean = true,
+    /** v1.4.2: মেনু বারে অন্য অ্যাপ রিস্টার্টের বোতাম (এখন Lightshot) */
+    val restartApps: Boolean = false,
 )
+
+/** মেনু থেকে রিস্টার্ট করা যায় এমন অ্যাপ — নাম আর macOS bundle id */
+data class RestartApp(val name: String, val bundleId: String)
+
+object RestartApps {
+    /** এখন শুধু Lightshot (স্ক্রিনশট) — পরে তালিকা বাড়ানো যাবে */
+    val LIST = listOf(RestartApp("Lightshot", "com.skillbrains.lightshot"))
+}
 
 /** এই ম্যাক কোথায় */
 enum class MacRole(val bn: String, val hint: String) {
