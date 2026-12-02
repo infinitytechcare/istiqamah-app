@@ -3,7 +3,8 @@ package com.istiqamah.app.ui
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.istiqamah.app.core.DhikrSet
@@ -39,7 +40,7 @@ class ScreenShotTest {
     private fun shot(name: String, content: @Composable () -> Unit) {
         rule.setContent { IstiqamahTheme { content() } }
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/shots/android-$name.png")
+        rule.onAllNodes(isRoot()).onFirst().captureRoboImage("build/shots/android-$name.png")
     }
 
     @Test fun pathHub() = shot("path") { PathHubScreen(vm, noop) {} }
@@ -92,4 +93,26 @@ class ScreenShotTest {
     }
 
     @Test fun amal() = shot("amal") { AmalScreen(vm, noop) { } }
+
+    // ---- পুরনো পর্দাগুলোও (ছোট ফোনে লেখা/বোতাম যাচাই) ----
+    @Test fun today() = shot("today") { TodayScreen(vm, noop, noop) }
+    @Test fun settings() = shot("settings") { SettingsScreen(vm, {}, { }) }
+    @Test fun macSync() = shot("sync") { MacSyncScreen(vm) {} }
+    @Test fun homeAlone() = shot("home-office") { HomeAloneScreen(vm, noop) {} }
+    @Test fun body() = shot("body") { BodyScreen(vm) {} }
+    @Test fun akhlaq() = shot("akhlaq") { AkhlaqScreen(vm, noop) {} }
+    @Test fun iman() = shot("iman") { ImanHomeScreen(vm, noop) {} }
+    @Test fun akhirah() = shot("akhirah") { AkhirahScreen(vm, noop) {} }
+    @Test fun ilm() = shot("ilm") { IlmScreen(vm, noop) {} }
+    @Test fun family() = shot("family") { FamilyScreen(vm, noop) {} }
+    @Test fun ihsan() = shot("ihsan") { IhsanScreen(vm, noop) {} }
+    @Test fun deen() = shot("deen") { DeenHubScreen(vm, noop) {} }
+    @Test fun fasting() = shot("fasting") { FastingScreen(vm) {} }
+    @Test fun zakat() = shot("zakat") { ZakatScreen(vm, noop) {} }
+    @Test fun jamaat() = shot("jamaat") { JamaatScreen(vm) {} }
+    @Test fun quranHome() = shot("quran") { QuranHomeScreen(vm, noop) }
+    @Test fun azkarMorning() = shot("azkar-morning") { AzkarScreen(vm, com.istiqamah.app.core.AzkarSet.MORNING, {}) {} }
+    @Test fun calendar() = shot("calendar") { CalendarScreen(vm) }
+    @Test fun weekly() = shot("weekly") { WeeklyScreen(vm) {} }
+    @Test fun onboarding() = shot("onboarding") { OnboardingScreen(vm) }
 }
