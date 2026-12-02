@@ -109,11 +109,14 @@ fun ImanHomeScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
                         Text(if (ok) "✓" else Bn.num(l.no), color = if (ok) Color.White else Emerald800, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                     Spacer(Modifier.width(12.dp))
+                    // শিরোনাম পুরো চওড়া পায় — আরবি নিচের সারিতে, যাতে নাম দুই লাইনে না ভাঙে
                     Column(Modifier.weight(1f)) {
                         Text(l.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Emerald800)
-                        Text(if (ok) "কুইজ পার হয়েছে" else "পাঠ ও ৩ প্রশ্নের কুইজ", fontSize = 13.sp, color = Muted)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (ok) "কুইজ পার হয়েছে" else "পাঠ ও ৩ প্রশ্নের কুইজ", fontSize = 13.sp, color = Muted, modifier = Modifier.weight(1f))
+                            Text(l.arabic, fontFamily = AmiriQuran, fontSize = 16.sp, color = Emerald800)
+                        }
                     }
-                    Text(l.arabic, fontFamily = AmiriQuran, fontSize = 18.sp, color = Emerald800)
                 }
             }
             Spacer(Modifier.height(8.dp))

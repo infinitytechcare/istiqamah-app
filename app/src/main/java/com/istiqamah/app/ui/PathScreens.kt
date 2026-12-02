@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -120,6 +121,7 @@ private fun SwitchLine(title: String, sub: String?, on: Boolean, onChange: (Bool
             Text(title, fontSize = 16.sp, color = Ink)
             sub?.let { Sub(it) }
         }
+        Spacer(Modifier.width(12.dp))
         Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = Emerald700))
     }
 }

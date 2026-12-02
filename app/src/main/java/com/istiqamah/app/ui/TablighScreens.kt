@@ -274,6 +274,7 @@ fun TablighScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
                     Text("তাবলিগের আমল চালু", fontSize = 16.sp, color = Ink)
                     TSub("চালু করলে দৈনিক মাশওয়ারা, তালিম, গাশতের দিন আর বের হওয়ার তারিখের ডাক আসবে")
                 }
+                Spacer(Modifier.width(12.dp))
                 Switch(checked = s.enabled, onCheckedChange = { set(s.copy(enabled = it)) }, colors = SwitchDefaults.colors(checkedTrackColor = Emerald700))
             }
         }

@@ -308,6 +308,7 @@ private fun FToggle(title: String, subtitle: String, checked: Boolean, onChange:
             Text(title, fontSize = 16.sp, color = Ink)
             if (subtitle.isNotBlank()) Text(subtitle, fontSize = 13.sp, color = Muted)
         }
+        Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = Emerald700))
     }
 }

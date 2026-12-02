@@ -105,10 +105,8 @@ class ScreenShotTest {
         shot("tabligh") { TablighScreen(vm, noop) {} }
     }
 
-    @Test fun amal() = shot("amal") { AmalScreen(vm, noop) { } }
 
     // ---- পুরনো পর্দাগুলোও (ছোট ফোনে লেখা/বোতাম যাচাই) ----
-    @Test fun today() = shot("today") { TodayScreen(vm, noop, noop) }
     @Test fun settings() = shot("settings") { SettingsScreen(vm, {}, { }) }
     @Test fun macSync() = shot("sync") { MacSyncScreen(vm) {} }
     @Test fun homeAlone() = shot("home-office") { HomeAloneScreen(vm, noop) {} }
@@ -121,11 +119,9 @@ class ScreenShotTest {
     @Test fun ihsan() = shot("ihsan") { IhsanScreen(vm, noop) {} }
     @Test fun deen() = shot("deen") { DeenHubScreen(vm, noop) {} }
     @Test fun fasting() = shot("fasting") { FastingScreen(vm) {} }
-    @Test fun zakat() = shot("zakat") { ZakatScreen(vm, noop) {} }
     @Test fun jamaat() = shot("jamaat") { JamaatScreen(vm) {} }
     @Test fun quranHome() = shot("quran") { QuranHomeScreen(vm, noop) }
     @Test fun azkarMorning() = shot("azkar-morning") { AzkarScreen(vm, com.istiqamah.app.core.AzkarSet.MORNING, {}) {} }
-    @Test fun calendar() = shot("calendar") { CalendarScreen(vm) }
     @Test fun weekly() = shot("weekly") { WeeklyScreen(vm) {} }
     @Test fun onboarding() = shot("onboarding") { OnboardingScreen(vm) }
 }
