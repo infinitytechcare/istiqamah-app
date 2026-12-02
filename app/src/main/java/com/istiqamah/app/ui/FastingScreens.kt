@@ -207,7 +207,8 @@ fun FastingScreen(vm: AppVm, onBack: () -> Unit) {
                 p.routine = if (on) p.routine + NotifKind.FAST_EVE else p.routine - NotifKind.FAST_EVE; vm.settingsChanged()
             }
             if (routineOn) NaflFast.entries.forEach { n ->
-                FToggle(n.bn, "", n in p.naflFasts) { on -> p.naflFasts = if (on) p.naflFasts + n else p.naflFasts - n; vm.settingsChanged() }
+                // "আরাফার রোজা — দুই বছরের গুনাহ মাফ" → শিরোনাম আর নিচে ছোট লেখা, যাতে এক লাইনে থাকে
+                FToggle(n.bn.substringBefore(" — "), n.bn.substringAfter(" — ", ""), n in p.naflFasts) { on -> p.naflFasts = if (on) p.naflFasts + n else p.naflFasts - n; vm.settingsChanged() }
             }
             Text("হিজরি তারিখ চাঁদ দেখার সাথে না মিললে:", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
             Row {
