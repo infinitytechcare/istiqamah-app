@@ -50,6 +50,11 @@ class MacApp(private val store: MacStore = MacStore()) {
     private var bonjour: Process? = null
     private val server = SyncServer(key = { pair.key }, handle = { req -> onUiThread { onSyncRequest(req) } })
     val calls = mutableStateListOf<ActiveCall>()
+    /**
+     * v1.4.1: ছোট ডাক (উঠে দাঁড়ান, হালকা নামাজের মনে করানো) এখন অ্যাপের নিজের কার্ডে —
+     * আগে osascript-এর নোটিফিকেশন ছিল, তাতে "Show" চাপলে খালি Script Editor খুলত।
+     */
+    var toast by mutableStateOf<MacToast?>(null)
     var fullScreen by mutableStateOf<ActiveCall?>(null)
 
     val content: List<ContentItem> = runCatching {
@@ -137,6 +142,7 @@ class MacApp(private val store: MacStore = MacStore()) {
         windows = MacEngine.windowsByDate(settings, t.toLocalDate(), t.zone)
         jamaat = MacEngine.jamaat(settings, windows)
         summary = MacEngine.summary(windows, t, logged)
+        toast?.let { tt -> if (tt.prayer != null && (tt.date to tt.prayer) in logged) toast = null }
         val cur = MacEngine.current(windows, t)
         pending = cur != null && (cur.start.toLocalDate() to cur.prayer) !in logged &&
             !(settings.pausedFrom != null && settings.gender == com.istiqamah.app.core.Gender.FEMALE)
@@ -171,7 +177,7 @@ class MacApp(private val store: MacStore = MacStore()) {
         val busy = calls.isNotEmpty() || fullScreen != null
         if (MacEngine.standDue(settings, lastStand, t, idle, busy || MacEngine.nearPrayerCall(settings, t, logged))) {
             lastStand = t
-            MacSystem.banner("🧍 একটু উঠে দাঁড়ান", "এক ঘণ্টা বসে আছেন — ২–৩ মিনিট হাঁটুন বা স্ট্রেচ করুন। তোমার শরীরেরও তোমার ওপর হক আছে (বুখারি ১৯৭৫)।", settings.sound)
+            showToast(MacToast(nextId++, "🧍 একটু উঠে দাঁড়ান", "এক ঘণ্টা বসে আছেন — ২–৩ মিনিট হাঁটুন বা স্ট্রেচ করুন। তোমার শরীরেরও তোমার ওপর হক আছে (বুখারি ১৯৭৫)।", stand = true))
         }
     }
 
@@ -184,7 +190,7 @@ class MacApp(private val store: MacStore = MacStore()) {
         val item = MacEngine.pickContent(content, n.kind, p, settings.gender, seen, today, salt = today.dayOfYear + p.ordinal)
         item?.let { seen[it.id] = today }
         when (r.alert) {
-            MacAlert.BANNER -> MacSystem.banner(r.title, item?.shortBn?.let { "$it — ${item.refBn}" } ?: r.body, settings.sound)
+            MacAlert.BANNER -> showToast(MacToast(nextId++, r.title, item?.shortBn?.let { "$it — ${item.refBn}" } ?: r.body, date = n.date, prayer = p))
             MacAlert.CALL -> {
                 calls.removeAll { it.reminder.notif.date == n.date && it.reminder.notif.prayer == p }
                 calls.add(ActiveCall(nextId++, r, item))
@@ -256,6 +262,16 @@ class MacApp(private val store: MacStore = MacStore()) {
 
     fun todayLog(): DayLog? = logs[now.toLocalDate()]
 
+    private fun showToast(t: MacToast) {
+        toast = t
+        if (settings.sound) MacSystem.chime()
+    }
+
+    /** কার্ডে ক্লিক — আজকের পাতা খোলে */
+    fun openFromToast() { toast = null; showToday = true }
+
+    fun closeToast() { toast = null }
+
     /** CI-তে স্ক্রিনশটের জন্য (ISTIQAMAH_DEMO=today|settings|call|full) */
     fun demo(mode: String) {
         val t = ZonedDateTime.now()
@@ -267,6 +283,21 @@ class MacApp(private val store: MacStore = MacStore()) {
             "pair" -> showPair = true
             "call" -> fire(PlannedNotif(w.start.toLocalDate(), w.prayer, NotifKind.N1_INVITE, t), forceCall = true)
             "full" -> fire(PlannedNotif(w.start.toLocalDate(), w.prayer, NotifKind.N3_LAST_CALL, t))
+            "toast" -> showToast(MacToast(nextId++, "🧍 একটু উঠে দাঁড়ান", "এক ঘণ্টা বসে আছেন — ২–৩ মিনিট হাঁটুন বা স্ট্রেচ করুন। তোমার শরীরেরও তোমার ওপর হক আছে (বুখারি ১৯৭৫)।", stand = true))
         }
     }
+}
+
+/** অ্যাপের নিজের ছোট কার্ড — স্ক্রিনের ওপরে ডানে, কিছুক্ষণ পর নিজে সরে যায় */
+data class MacToast(
+    val id: Long,
+    val title: String,
+    val body: String,
+    /** উঠে দাঁড়ানোর ডাক — বোতাম "দাঁড়ালাম" */
+    val stand: Boolean = false,
+    val date: LocalDate? = null,
+    val prayer: Prayer? = null,
+) {
+    /** কতক্ষণ থাকবে */
+    val showMs: Long get() = if (stand) 90_000L else 120_000L
 }

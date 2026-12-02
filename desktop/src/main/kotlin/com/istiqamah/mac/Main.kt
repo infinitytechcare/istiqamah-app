@@ -154,6 +154,11 @@ private fun ApplicationScope.IstiqamahMac() {
         }
     }
 
+    // ছোট কার্ড — কোণের ডাক থাকলে সেগুলোর নিচে
+    app.toast?.let { t ->
+        key(t.id) { ToastWindow(app, t, below = app.calls.takeLast(2).size * 510) }
+    }
+
     app.fullScreen?.let { call ->
         key(call.id) { FullScreenWindows(app, call) }
     }
@@ -209,6 +214,22 @@ private fun FullScreenWindows(app: MacApp, call: ActiveCall) {
                 MacTheme { FullScreenCall(app, call) }
             }
         }
+    }
+}
+
+/** v1.4.1: ছোট কার্ডের জানালা — ওপরে ডানে, ফোকাস কেড়ে নেয় না, কিছুক্ষণ পর নিজে সরে */
+@Composable
+private fun ToastWindow(app: MacApp, t: MacToast, below: Int) {
+    val b = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
+    val w = 380
+    val h = 170
+    Window(
+        onCloseRequest = { app.closeToast() }, title = "ইস্তিকামাহ",
+        undecorated = true, transparent = true, alwaysOnTop = true, resizable = false, focusable = false,
+        state = remember(below) { WindowState(position = WindowPosition((b.x + b.width - w - 16).dp, (b.y + 12 + below).dp), size = DpSize(w.dp, h.dp)) },
+    ) {
+        LaunchedEffect(t.id) { delay(t.showMs); if (app.toast?.id == t.id) app.closeToast() }
+        MacTheme { Box(Modifier.fillMaxSize().padding(4.dp)) { ToastCard(app, t) } }
     }
 }
 

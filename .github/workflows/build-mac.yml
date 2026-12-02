@@ -1,8 +1,9 @@
 name: Build Mac
 
 on:
+  # শুধু main-এ — mac ব্রাঞ্চে দরকার হলে হাতে চালানো হয় (workflow_dispatch), তাতে অপ্রয়োজনীয় রান কমে
   push:
-    branches: [ main, mac ]
+    branches: [ main ]
     paths:
       - 'desktop/**'
       - 'app/src/main/java/com/istiqamah/app/core/**'
@@ -19,29 +20,48 @@ jobs:
   build:
     # Apple Silicon (arm64) — M1/M2/M3/M4
     runs-on: macos-15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
 
+      # একই ভার্সনের DMG আগেই থাকলে main-এ আবার বানাই না (ম্যাকের কোড বদলালে ভার্সনও বাড়ে)
+      - name: Already released?
+        id: done
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -E '^val macVersion' desktop/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && gh release view "mac-v$V" >/dev/null 2>&1; then
+            echo "mac-v$V already released — skipping"; echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-java@v5
+        if: steps.done.outputs.skip != 'true'
         with:
           distribution: temurin
           java-version: '17'
 
       - uses: gradle/actions/setup-gradle@v5
+        if: steps.done.outputs.skip != 'true'
 
       - name: Unit tests (ম্যাকের হিসাব ও সংরক্ষণ)
+        if: steps.done.outputs.skip != 'true'
         run: ./gradlew -p desktop test --no-daemon
 
       - name: Build app bundle
+        if: steps.done.outputs.skip != 'true'
         run: ./gradlew -p desktop createDistributable --no-daemon
 
       - name: Smoke test (চালিয়ে স্ক্রিনশট)
+        if: steps.done.outputs.skip != 'true'
         env:
           JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Dhaka
         run: |
           APP=desktop/build/compose/binaries/main/app/Istiqamah.app
           mkdir -p shots
-          for m in today settings call full pair; do
+          for m in today settings call full pair toast; do
             ISTIQAMAH_DEMO=$m "$APP/Contents/MacOS/Istiqamah" > "shots/$m.log" 2>&1 &
             PID=$!
             sleep 14
@@ -54,7 +74,7 @@ jobs:
           tail -n 30 shots/*.log
 
       - name: Screenshots for review (mac branch only)
-        if: github.ref == 'refs/heads/mac'
+        if: steps.done.outputs.skip != 'true' && github.ref == 'refs/heads/mac'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -62,6 +82,7 @@ jobs:
           gh release upload mac-ci-shots shots/*.png --clobber
 
       - name: Ad-hoc sign + DMG
+        if: steps.done.outputs.skip != 'true'
         run: |
           set -e
           V=$(grep -E '^val macVersion' desktop/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
@@ -82,12 +103,13 @@ jobs:
           ls -la "istiqamah-mac-v$V.dmg"
 
       - uses: actions/upload-artifact@v4
+        if: steps.done.outputs.skip != 'true'
         with:
           name: istiqamah-mac
           path: istiqamah-mac-v*.dmg
 
       - name: Publish release
-        if: github.ref == 'refs/heads/main'
+        if: steps.done.outputs.skip != 'true' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

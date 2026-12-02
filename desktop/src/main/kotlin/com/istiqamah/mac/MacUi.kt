@@ -464,6 +464,32 @@ fun CallCard(app: MacApp, call: ActiveCall) {
     }
 }
 
+/** v1.4.1: ছোট কার্ড — উঠে দাঁড়ান / হালকা মনে করানো; ক্লিক করলে আজকের পাতা */
+@Composable
+fun ToastCard(app: MacApp, t: MacToast) {
+    Surface(
+        Modifier.fillMaxSize().clickable { app.openFromToast() }, shape = RoundedCornerShape(16.dp), color = Color.White,
+        border = BorderStroke(1.dp, Gold), shadowElevation = 8.dp,
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t.title, style = MaterialTheme.typography.titleMedium, color = Emerald900, maxLines = 1, modifier = Modifier.weight(1f))
+                TextButton(onClick = { app.closeToast() }) { Text("✕", color = Muted) }
+            }
+            Text(t.body, style = MaterialTheme.typography.bodySmall, color = Ink, maxLines = 3, modifier = Modifier.padding(end = 8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                if (t.stand) {
+                    TextButton(onClick = { app.closeToast() }) { Text("পরে", color = Muted) }
+                    Button(onClick = { app.closeToast() }, colors = ButtonDefaults.buttonColors(containerColor = Emerald800)) { Text("দাঁড়ালাম ✓") }
+                } else {
+                    TextButton(onClick = { app.closeToast() }) { Text("ঠিক আছে", color = Muted) }
+                    Button(onClick = { app.openFromToast() }, colors = ButtonDefaults.buttonColors(containerColor = Emerald800)) { Text("আজকের পাতা") }
+                }
+            }
+        }
+    }
+}
+
 /**
  * পুরো পর্দার ডাক — বন্ধ করার কোনো ✕ নেই; শুধু এই বোতামগুলোর একটা চাপলে সরে:
  * ১০ মিনিট পরে · এখনই যাচ্ছি · (পুরুষ) জামাতে পড়েছি · পড়েছি (একা) · কাযা পড়েছি
