@@ -2,7 +2,8 @@ package com.istiqamah.app.ui
 
 import android.app.Application
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.test.core.app.ApplicationProvider
@@ -31,7 +32,7 @@ import java.time.LocalTime
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h2200dp-xxhdpi")
 class ScreenShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private val vm by lazy { AppVm(app) }
@@ -42,7 +43,13 @@ class ScreenShotTest {
         try {
             rule.setContent { IstiqamahTheme { content() } }
             rule.waitForIdle()
-            rule.onAllNodes(isRoot()).onFirst().captureRoboImage("build/shots/android-$name.png")
+            val path = "build/shots/android-$name.png"
+            try {
+                rule.onAllNodes(isRoot()).onFirst().captureRoboImage(path)
+            } catch (e: IllegalStateException) {
+                // লেজি তালিকার পর্দায় কম্পোজ-রুট পাওয়া না গেলে পুরো জানালার ছবি
+                rule.activity.window.decorView.captureRoboImage(path)
+            }
         } catch (t: Throwable) {
             println("SHOT-SKIP $name: ${t.javaClass.simpleName}: ${t.message?.take(300)}")
             t.cause?.let { println("SHOT-SKIP $name cause: ${it.javaClass.simpleName}: ${it.message?.take(300)}") }
