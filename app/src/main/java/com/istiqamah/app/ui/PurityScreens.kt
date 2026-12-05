@@ -1,6 +1,7 @@
 package com.istiqamah.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -301,5 +302,89 @@ private fun JoyCardView(c: com.istiqamah.app.core.JoyCard, isToday: Boolean) {
                 .background(if (disputed) SoftGold else if (folk) Color(0xFFF1ECF8) else Color.Transparent, RoundedCornerShape(8.dp))
                 .padding(if (disputed || folk) 6.dp else 0.dp),
         )
+    }
+}
+
+// ---------------------------------------------------------------------
+// v0.24: জীবনের পথনির্দেশ — নিজের অবস্থা লিখে বা তালিকা থেকে
+// ---------------------------------------------------------------------
+
+@Composable
+fun GuideListScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
+    var q by remember { mutableStateOf("") }
+    val found = remember(q) { com.istiqamah.app.core.Guidance.search(q) }
+    Page("জীবনের পথনির্দেশ", "কুরআন, হাদিস আর সাহাবিদের জীবন থেকে", onBack) {
+        androidx.compose.material3.OutlinedTextField(
+            value = q, onValueChange = { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            label = { Text("আপনার অবস্থা লিখুন — যেমন \"চাকরি নেই\", \"ঋণ\"") },
+        )
+        Spacer(Modifier.height(10.dp))
+        if (found.isEmpty()) {
+            Sub("এই কথায় মিল পাওয়া যায়নি — নিচের তালিকা থেকে বেছে নিন, বা অন্য শব্দে লিখুন।")
+            Spacer(Modifier.height(8.dp))
+        }
+        (found.ifEmpty { com.istiqamah.app.core.Guidance.ALL }).forEach { g ->
+            SectionCard(Modifier.clickable { open("guide:${g.key}") }) {
+                Text("${g.emoji} ${g.title}", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+                Text(g.consolation, fontSize = 13.sp, color = Muted, lineHeight = 19.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        Sub("এগুলো সাধারণ নির্দেশনা — নিজের নির্দিষ্ট মাসআলায় আলেমের কাছে, আর অসুস্থতা বা বিপদে ডাক্তার ও বিশেষজ্ঞের কাছে যান। সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
+    }
+}
+
+@Composable
+fun GuideScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: () -> Unit) {
+    val g = com.istiqamah.app.core.Guidance.byKey(key) ?: run { Page("জীবনের পথনির্দেশ", null, onBack) { Sub("এই পাতাটা পাওয়া যায়নি।") }; return }
+    Page("${g.emoji} ${g.title}", "জীবনের পথনির্দেশ", onBack) {
+        SectionCard {
+            Text(g.consolation, fontSize = 16.sp, color = Emerald800, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionCard {
+            H("কুরআন ও হাদিস যা বলে")
+            g.proofs.forEach { ProofLine(it) }
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionCard {
+            H("নবী ﷺ ও সাহাবিদের জীবনে")
+            ProofLine(g.example)
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionCard {
+            H("যা করবেন")
+            g.steps.forEachIndexed { i, s ->
+                Row(Modifier.padding(vertical = 3.dp)) {
+                    Text("${Bn.num(i + 1)}.", color = Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(6.dp))
+                    Text(s, fontSize = 15.sp, color = Ink, lineHeight = 23.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionCard {
+            H("দোয়া")
+            Text(g.dua.arabic, fontFamily = AmiriQuran, fontSize = 22.sp, lineHeight = 42.sp, color = Emerald800,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Right, modifier = Modifier.fillMaxWidth())
+            Text(g.dua.bn, fontSize = 15.sp, color = Ink, lineHeight = 23.sp)
+            Spacer(Modifier.height(4.dp))
+            Text("অর্থ: ${g.dua.meaning}", fontSize = 14.sp, color = Muted, lineHeight = 21.sp)
+            Text("— ${g.dua.ref}", fontSize = 12.sp, color = Muted)
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionCard {
+            H("যা এড়িয়ে চলবেন")
+            g.avoid.forEach { Text("✕ $it", fontSize = 15.sp, color = Color(0xFF9A3B3B), lineHeight = 23.sp) }
+        }
+        Spacer(Modifier.height(10.dp))
+        Column(Modifier.fillMaxWidth().background(SoftGold, RoundedCornerShape(16.dp)).padding(14.dp)) {
+            Text("কখন সাহায্য নেবেন", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9A6A00))
+            Text(g.seekHelp, fontSize = 14.sp, color = Ink, lineHeight = 21.sp)
+        }
+        g.related?.let { r ->
+            TextButton(onClick = { open(r) }) { Text("অ্যাপে সম্পর্কিত পাতা ›", color = Emerald700) }
+        }
+        Sub("সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
     }
 }

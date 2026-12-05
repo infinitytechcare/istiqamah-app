@@ -872,6 +872,7 @@ fun PathHubScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         )
         val sf = com.istiqamah.app.core.SurahFazail.ALL.count { com.istiqamah.app.core.SurahFazail.key(today, it) in dhikr }
         Tile("🌙 সূরার ফজিলত", (if (today.dayOfWeek == DayOfWeek.FRIDAY) "আজ জুমা — সূরা কাহফ · " else "") + "বাকারার শেষ দুই আয়াত, কাহফের ১০ আয়াত" + if (sf > 0) " · আজ ${Bn.num(sf)}টি ✓" else "", "fazail")
+        Tile("🧭 জীবনের পথনির্দেশ", "বেকারত্ব, ঋণ, সংসার, দুশ্চিন্তা, শোক… — কুরআন-হাদিস থেকে করণীয়", "guide")
         Tile("😊 মুসলমানের হাসি", "আজ: " + com.istiqamah.app.core.Joy.forDay(today).title, "joy")
         Tile("🤍 পবিত্রতা", if (p.ghuslState != null) "মনে রাখা হচ্ছে — খুলে দেখুন" else "ফরজ গোসল — নামাজ যেন না ছোটে (নিজে চালু করলে)", "ghusl")
         // নাম বা সংখ্যার বিস্তারিত নয় — খুলতে পিন

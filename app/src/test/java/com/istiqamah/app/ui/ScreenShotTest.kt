@@ -66,6 +66,8 @@ class ScreenShotTest {
     @Test fun fazail() = shot("fazail") { SurahFazailScreen(vm, noop) {} }
     @Test fun ghusl() = shot("ghusl") { GhuslScreen(vm, noop) {} }
     @Test fun joy() = shot("joy") { JoyScreen(vm, noop) {} }
+    @Test fun guideList() = shot("guide") { GuideListScreen(vm, noop) {} }
+    @Test fun guideJobless() = shot("guide-jobless") { GuideScreen(vm, "jobless", noop) {} }
 
     @Test fun daily() {
         vm.prefs.gasOn = true; vm.prefs.exerciseOn = true

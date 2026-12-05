@@ -107,6 +107,8 @@ fun App(
         r == "fazail" -> SurahFazailScreen(vm, open, back)
         r == "ghusl" -> GhuslScreen(vm, open, back)
         r == "joy" -> JoyScreen(vm, open, back)
+        r == "guide" -> GuideListScreen(vm, open, back)
+        r != null && r.startsWith("guide:") -> GuideScreen(vm, r.removePrefix("guide:"), open) { route = "guide" }
         r != null && r.startsWith("dhikr:") -> {
             // v0.21: "dhikr:SET@PRAYER" — নোটিফিকেশন থেকে এলে কোন নামাজের ঘরে টিক যাবে
             val (sName, pName) = r.removePrefix("dhikr:").split("@").let { it[0] to it.getOrNull(1) }
