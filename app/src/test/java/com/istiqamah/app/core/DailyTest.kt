@@ -97,6 +97,91 @@ class DhikrTest {
         DhikrSet.entries.forEach { s -> assertTrue(Dhikr.PROOFS.getValue(s).all { it.ref.isNotBlank() }) }
         assertTrue(Dhikr.PROOFS.getValue(DhikrSet.SLEEP).any { it.ref.contains("২৩১১") })
     }
+
+    @Test fun newSetsCarryHonestLabels() {
+        assertEquals(7, Dhikr.steps(DhikrSet.NAR_7).single().count)
+        assertEquals(100, Dhikr.steps(DhikrSet.TWO_WORDS).single().count)
+        // বাজার ও আজিরনি: মতভেদপূর্ণ বর্ণনা হলুদ, পাশে অন্তত একটা সহিহ
+        listOf(DhikrSet.NAR_7, DhikrSet.MARKET).forEach { s ->
+            val pr = Dhikr.PROOFS.getValue(s)
+            assertTrue(s.name, pr.any { it.weak } && pr.any { !it.weak })
+            assertNotNull(Dhikr.weakNote(s))
+        }
+        assertTrue(Dhikr.PROOFS.getValue(DhikrSet.MARKET).single { it.weak }.ref.contains("দুর্বল"))
+        assertTrue(Dhikr.PROOFS.getValue(DhikrSet.NAR_7).single { it.weak }.ref.contains("৫০৭৯"))
+        assertTrue(Dhikr.TWO_WORDS_PROOFS.none { it.weak } && Dhikr.TWO_WORDS_PROOFS.any { it.ref.contains("৭৫৬৩") })
+        // দুর্বল নেই এমন সেটে ব্যাখ্যাও নেই
+        DhikrSet.entries.filter { s -> Dhikr.PROOFS.getValue(s).none { it.weak } }.forEach { assertNull(Dhikr.weakNote(it)) }
+    }
+}
+
+class AfterPrayerTest {
+    private val d = LocalDate.of(2026, 12, 5)
+    private val z = ZoneId.of("Asia/Dhaka")
+    private fun w(p: Prayer, h1: Int, h2: Int) = PrayerWindow(p, d.atTime(h1, 0).atZone(z), d.atTime(h2, 0).atZone(z))
+    private val ws = listOf(w(Prayer.FAJR, 5, 6), w(Prayer.DHUHR, 12, 15), w(Prayer.ASR, 15, 17), w(Prayer.MAGHRIB, 17, 18), w(Prayer.ISHA, 19, 23))
+
+    @Test fun keysAreDistinctPerPrayerAndItem() {
+        val keys = Prayer.entries.flatMap { p -> AfterPrayerItem.entries.map { AfterPrayer.key(d, p, it) } }
+        assertEquals(keys.size, keys.toSet().size)
+        assertTrue(keys.all { it.startsWith("$d|") })
+    }
+
+    @Test fun narOnlyAfterFajrAndMaghrib() {
+        assertEquals(listOf(Prayer.FAJR, Prayer.MAGHRIB), Prayer.entries.filter { AfterPrayerItem.NAR.appliesTo(it) })
+        assertTrue(Prayer.entries.all { AfterPrayerItem.TASBIH.appliesTo(it) && AfterPrayerItem.KURSI.appliesTo(it) })
+    }
+
+    @Test fun summaryAndRemaining() {
+        val done = setOf(
+            AfterPrayer.key(d, Prayer.FAJR, AfterPrayerItem.TASBIH), AfterPrayer.key(d, Prayer.FAJR, AfterPrayerItem.NAR),
+            AfterPrayer.key(d, Prayer.ASR, AfterPrayerItem.KURSI), AfterPrayer.key(d.minusDays(1), Prayer.ISHA, AfterPrayerItem.TASBIH),
+        )
+        assertEquals(AfterPrayer.Summary(1, 1, 1), AfterPrayer.summary(d, done))
+        assertEquals(listOf(AfterPrayerItem.KURSI), AfterPrayer.remaining(d, Prayer.FAJR, done, withNar = true))
+        assertEquals(listOf(AfterPrayerItem.TASBIH, AfterPrayerItem.KURSI, AfterPrayerItem.NAR), AfterPrayer.remaining(d, Prayer.MAGHRIB, done, withNar = true))
+        assertEquals(listOf(AfterPrayerItem.TASBIH, AfterPrayerItem.KURSI), AfterPrayer.remaining(d, Prayer.MAGHRIB, done, withNar = false))
+        assertEquals(listOf(AfterPrayerItem.TASBIH), AfterPrayer.remaining(d, Prayer.ASR, done, withNar = true))
+    }
+
+    @Test fun currentPrayerForCounter() {
+        assertNull(AfterPrayer.currentPrayer(d.atTime(4, 0).atZone(z), ws))
+        assertEquals(Prayer.FAJR, AfterPrayer.currentPrayer(d.atTime(5, 30).atZone(z), ws))
+        assertEquals(Prayer.FAJR, AfterPrayer.currentPrayer(d.atTime(9, 0).atZone(z), ws)) // সূর্যোদয়ের পর — সর্বশেষ ফজর
+        assertEquals(Prayer.MAGHRIB, AfterPrayer.currentPrayer(d.atTime(17, 30).atZone(z), ws))
+        assertEquals(Prayer.ISHA, AfterPrayer.currentPrayer(d.atTime(23, 30).atZone(z), ws))
+    }
+}
+
+class AzkarRotationTest {
+    private fun item(id: String, order: Int, core: Boolean, alt: String = "") =
+        AzkarItem(id, AzkarSet.MORNING, order, id, "a", "p", "m", 1, "r", "g", core = core, alt = alt)
+    private val items = listOf(item("c1", 1, true), item("c2", 2, true), item("single", 20, true, "single"), item("combined", 20, true, "combined")) +
+        (1..8).map { item("x$it", 2 + it, false) }
+
+    @Test fun coreEveryDayAndThreeExtras() {
+        val d0 = LocalDate.of(2026, 12, 5)
+        repeat(30) { i ->
+            val list = Azkar.forDay(items, d0.plusDays(i.toLong()), all = false, combined = true)
+            assertTrue(list.map { it.id }.containsAll(listOf("c1", "c2", "combined")))
+            assertFalse(list.any { it.id == "single" })
+            assertEquals(Azkar.EXTRAS_PER_DAY, list.count { !it.core })
+            // পরপর দুই দিনে একই অতিরিক্ত নয়
+            val next = Azkar.forDay(items, d0.plusDays(i + 1L), all = false, combined = true)
+            assertTrue(list.filter { !it.core }.map { it.id }.intersect(next.filter { !it.core }.map { it.id }.toSet()).isEmpty())
+        }
+        // আট দিনে সব অতিরিক্ত অন্তত একবার
+        val seen = (0 until 8).flatMap { Azkar.forDay(items, d0.plusDays(it.toLong()), false, true).filter { !it.core }.map { it.id } }.toSet()
+        assertEquals(8, seen.size)
+    }
+
+    @Test fun allAndSingleOptions() {
+        val d = LocalDate.of(2026, 12, 5)
+        val all = Azkar.forDay(items, d, all = true, combined = false)
+        assertEquals(items.size - 1, all.size)
+        assertTrue(all.any { it.id == "single" } && all.none { it.id == "combined" })
+        assertEquals(all.map { it.order }, all.map { it.order }.sorted())
+    }
 }
 
 class StruggleTest {

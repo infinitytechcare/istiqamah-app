@@ -271,7 +271,11 @@ internal fun ScreenHeader(title: String, subtitle: String? = null, onBack: () ->
 @Composable
 fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit, onWazifa: (() -> Unit)? = null) {
     BackHandler(onBack = onBack)
-    val items = remember(set) { vm.azkarItems(set) }
+    // v0.21: সকাল-সন্ধ্যায় মূল আযকার প্রতিদিন, বাকিগুলো দিনে দিনে ঘুরে আসে; চাইলে পুরো তালিকা
+    val rotating = (set == AzkarSet.MORNING || set == AzkarSet.EVENING) && !vm.prefs.azkarAllDaily
+    var showAll by remember(set) { mutableStateOf(false) }
+    val todays = remember(set) { vm.azkarItems(set) }
+    val items = remember(set, showAll) { if (showAll) vm.azkarFullList(set) else todays }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -289,6 +293,14 @@ fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit, onWazifa: (() -> U
             )
         }
         LazyColumn(state = listState, modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            if (rotating) item {
+                val extras = todays.count { !it.core }
+                Text(
+                    if (showAll) "পুরো তালিকা — আজকের হিসাবে শুধু মূল ${Bn.num(todays.size - extras)}টা আর আজকের ${Bn.num(extras)}টা অতিরিক্ত গোনা হবে"
+                    else "আজ মূল ${Bn.num(todays.size - extras)}টা + আজকের ${Bn.num(extras)}টা অতিরিক্ত — বাকিগুলো পরের দিনগুলোতে ঘুরে আসবে",
+                    fontSize = 13.sp, color = Muted, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp),
+                )
+            }
             itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
                 val c = counts[item.id] ?: 0
                 AzkarCard(item, c) {
@@ -299,6 +311,11 @@ fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit, onWazifa: (() -> U
                         if (index + 1 < items.size) scope.launch { listState.animateScrollToItem(index + 1) }
                     }
                     if (setDone) finished = true
+                }
+            }
+            if (rotating) item {
+                TextButton(onClick = { showAll = !showAll }) {
+                    Text(if (showAll) "শুধু আজকের তালিকা" else "পুরো তালিকা দেখুন ›", color = Emerald700)
                 }
             }
             // v0.20: নিজের উস্তাদের দেওয়া আমল — মাসনুন আযকারের পরে
@@ -345,7 +362,10 @@ private fun AzkarCard(item: AzkarItem, count: Int, onTap: () -> Unit) {
             .animateContentSize()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(item.titleBn, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Emerald800)
+            Column(Modifier.weight(1f)) {
+                Text(item.titleBn, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Emerald800)
+                if (!item.core) Text("অতিরিক্ত — দিনে দিনে ঘুরে আসে", fontSize = 11.sp, color = Gold)
+            }
             Box(
                 Modifier.size(52.dp).background(if (done) StatusJamaah else Gold, CircleShape),
                 contentAlignment = Alignment.Center,

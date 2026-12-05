@@ -894,7 +894,25 @@ class Prefs(context: Context) {
     /** কোন দিন কোন যিকির শেষ হয়েছে ("2026-12-01|SLEEP") — শেষ ৬০ দিন */
     var dhikrDone: Set<String>
         get() = sp.getStringSet("dhikr_done", emptySet()) ?: emptySet()
-        set(v) = sp.edit().putStringSet("dhikr_done", v.sortedDescending().take(300).toSet()).apply()
+        set(v) = sp.edit().putStringSet("dhikr_done", v.sortedDescending().take(900).toSet()).apply()
+
+    /** v0.21: টিক দেওয়া/তোলা — প্রতি নামাজের তাসবিহ, কুরসি ইত্যাদি */
+    fun toggleDhikr(key: String, on: Boolean) { dhikrDone = if (on) dhikrDone + key else dhikrDone - key }
+
+    /** v0.21: ফজর ও মাগরিবের পর ৭ বার "আজিরনি মিনান নার" — নিজে চালু করলে */
+    var dhikrNar: Boolean
+        get() = sp.getBoolean("dhikr_nar", false)
+        set(v) = sp.edit().putBoolean("dhikr_nar", v).apply()
+
+    /** v0.21: সকাল-সন্ধ্যার সব আযকার প্রতিদিন (false = মূলগুলো + দিনে দিনে ঘুরে আসা ৩টা) */
+    var azkarAllDaily: Boolean
+        get() = sp.getBoolean("azkar_all", false)
+        set(v) = sp.edit().putBoolean("azkar_all", v).apply()
+
+    /** v0.21: "সুবহানাল্লাহি ওয়া বিহামদিহি, সুবহানাল্লাহিল আযিম" একসাথে (false = শুধু প্রথম অংশ) */
+    var azkarCombined: Boolean
+        get() = sp.getBoolean("azkar_combined", true)
+        set(v) = sp.edit().putBoolean("azkar_combined", v).apply()
 
     fun markDhikr(d: LocalDate, key: String) { dhikrDone = dhikrDone + "$d|$key" }
 

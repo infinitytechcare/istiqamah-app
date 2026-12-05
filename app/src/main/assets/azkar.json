@@ -14,7 +14,8 @@
    "ref": "মুস্তাদরাক হাকিম ১/৫৬২; নাসায়ি (আমালুল ইয়াওমি ওয়াল লাইলাহ)",
    "grading": "সহিহ (আলবানি, সহিহুত তারগিব ১/২৭৩)",
    "note": "সকালে পড়লে সন্ধ্যা পর্যন্ত, সন্ধ্যায় পড়লে সকাল পর্যন্ত জিন-শয়তান থেকে হেফাজত।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "m_ayatul_kursi_evening",
@@ -28,7 +29,8 @@
    "ref": "মুস্তাদরাক হাকিম ১/৫৬২; নাসায়ি (আমালুল ইয়াওমি ওয়াল লাইলাহ)",
    "grading": "সহিহ (আলবানি, সহিহুত তারগিব ১/২৭৩)",
    "note": "সকালে পড়লে সন্ধ্যা পর্যন্ত, সন্ধ্যায় পড়লে সকাল পর্যন্ত জিন-শয়তান থেকে হেফাজত।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "m_three_quls_morning",
@@ -42,7 +44,8 @@
    "ref": "আবু দাউদ ৫০৮২, তিরমিযি ৩৫৭৫",
    "grading": "হাসান সহিহ (আলবানি)",
    "note": "সকাল-সন্ধ্যায় তিনটি সূরা ৩ বার করে পড়লে সব কিছুর জন্য যথেষ্ট হবে।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "m_three_quls_evening",
@@ -56,7 +59,8 @@
    "ref": "আবু দাউদ ৫০৮২, তিরমিযি ৩৫৭৫",
    "grading": "হাসান সহিহ (আলবানি)",
    "note": "সকাল-সন্ধ্যায় তিনটি সূরা ৩ বার করে পড়লে সব কিছুর জন্য যথেষ্ট হবে।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "m_asbahna",
@@ -70,7 +74,8 @@
    "ref": "সহিহ মুসলিম ২৭২৩",
    "grading": "সহিহ",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "e_amsayna",
@@ -84,7 +89,8 @@
    "ref": "সহিহ মুসলিম ২৭২৩",
    "grading": "সহিহ",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "m_bika_asbahna",
@@ -98,7 +104,8 @@
    "ref": "জামে তিরমিযি ৩৩৯১",
    "grading": "সহিহ (আলবানি)",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "e_bika_amsayna",
@@ -112,7 +119,8 @@
    "ref": "জামে তিরমিযি ৩৩৯১",
    "grading": "সহিহ (আলবানি)",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "me_sayyidul_istighfar_morning",
@@ -126,7 +134,8 @@
    "ref": "সহিহ বুখারি ৬৩০৬",
    "grading": "সহিহ",
    "note": "দৃঢ় বিশ্বাসে দিনে পড়ে সন্ধ্যার আগে মারা গেলে, বা রাতে পড়ে সকালের আগে মারা গেলে সে জান্নাতি।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "me_sayyidul_istighfar_evening",
@@ -140,7 +149,8 @@
    "ref": "সহিহ বুখারি ৬৩০৬",
    "grading": "সহিহ",
    "note": "দৃঢ় বিশ্বাসে দিনে পড়ে সন্ধ্যার আগে মারা গেলে, বা রাতে পড়ে সকালের আগে মারা গেলে সে জান্নাতি।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "me_afini_morning",
@@ -154,7 +164,8 @@
    "ref": "আবু দাউদ ৫০৯০",
    "grading": "হাসান (ইবনে বায, তুহফাতুল আখইয়ার)",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "me_afini_evening",
@@ -168,7 +179,8 @@
    "ref": "আবু দাউদ ৫০৯০",
    "grading": "হাসান (ইবনে বায, তুহফাতুল আখইয়ার)",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "me_afw_afiya_morning",
@@ -182,7 +194,8 @@
    "ref": "আবু দাউদ ৫০৭৪, ইবনে মাজাহ ৩৮৭১",
    "grading": "সহিহ (আলবানি)",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "me_afw_afiya_evening",
@@ -196,7 +209,8 @@
    "ref": "আবু দাউদ ৫০৭৪, ইবনে মাজাহ ৩৮৭১",
    "grading": "সহিহ (আলবানি)",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "me_alimal_ghaib_morning",
@@ -210,7 +224,8 @@
    "ref": "জামে তিরমিযি ৩৩৯২, আবু দাউদ ৫০৬৭",
    "grading": "সহিহ (আলবানি)",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "me_alimal_ghaib_evening",
@@ -224,7 +239,8 @@
    "ref": "জামে তিরমিযি ৩৩৯২, আবু দাউদ ৫০৬৭",
    "grading": "সহিহ (আলবানি)",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "me_bismillah_la_yadurru_morning",
@@ -238,7 +254,8 @@
    "ref": "আবু দাউদ ৫০৮৮, তিরমিযি ৩৩৮৮",
    "grading": "হাসান সহিহ (ইমাম তিরমিযি)",
    "note": "সকালে ও সন্ধ্যায় ৩ বার পড়লে কোনো কিছু তার ক্ষতি করবে না।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "me_bismillah_la_yadurru_evening",
@@ -252,7 +269,8 @@
    "ref": "আবু দাউদ ৫০৮৮, তিরমিযি ৩৩৮৮",
    "grading": "হাসান সহিহ (ইমাম তিরমিযি)",
    "note": "সকালে ও সন্ধ্যায় ৩ বার পড়লে কোনো কিছু তার ক্ষতি করবে না।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "me_ya_hayyu_morning",
@@ -266,7 +284,8 @@
    "ref": "মুস্তাদরাক হাকিম ১/৫৪৫",
    "grading": "হাসান (আলবানি, সহিহুত তারগিব ১/২৭৩)",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "me_ya_hayyu_evening",
@@ -280,7 +299,8 @@
    "ref": "মুস্তাদরাক হাকিম ১/৫৪৫",
    "grading": "হাসান (আলবানি, সহিহুত তারগিব ১/২৭৩)",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "m_ilman_nafia",
@@ -294,7 +314,8 @@
    "ref": "ইবনে মাজাহ ৯২৫",
    "grading": "সহিহ (আলবানি)",
    "note": "ফজরের সালাম ফেরানোর পর।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "m_adada_khalqihi",
@@ -308,7 +329,8 @@
    "ref": "সহিহ মুসলিম ২৭২৬",
    "grading": "সহিহ",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "e_kalimatillah",
@@ -322,7 +344,8 @@
    "ref": "সহিহ মুসলিম ২৭০৯; সন্ধ্যায় ৩ বার — জামে তিরমিযি ৩৬০৪",
    "grading": "সহিহ / হাসান",
    "note": "",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "me_tahlil_10_morning",
@@ -336,7 +359,8 @@
    "ref": "সহিহ বুখারি ৩২৯৩, সহিহ মুসলিম ২৬৯১",
    "grading": "সহিহ",
    "note": "দিনে ১০০ বার পড়ার বিশাল ফজিলত আছে; এখানে ১০ বার দিয়ে শুরু।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "me_tahlil_10_evening",
@@ -350,7 +374,8 @@
    "ref": "সহিহ বুখারি ৩২৯৩, সহিহ মুসলিম ২৬৯১",
    "grading": "সহিহ",
    "note": "দিনে ১০০ বার পড়ার বিশাল ফজিলত আছে; এখানে ১০ বার দিয়ে শুরু।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "m_istighfar_100",
@@ -364,7 +389,8 @@
    "ref": "সহিহ বুখারি ৬৩০৭, সহিহ মুসলিম ২৭০২",
    "grading": "সহিহ",
    "note": "রাসূলুল্লাহ ﷺ দিনে ১০০ বার তাওবা করতেন।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": false
   },
   {
    "id": "me_subhanallah_100_morning",
@@ -378,7 +404,25 @@
    "ref": "সহিহ মুসলিম ২৬৯২",
    "grading": "সহিহ",
    "note": "সকালে ও সন্ধ্যায় ১০০ বার পড়লে কিয়ামতের দিন এর চেয়ে উত্তম আমল নিয়ে কেউ আসবে না — যে সমান বা বেশি পড়েছে সে ছাড়া।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true,
+   "alt": "single"
+  },
+  {
+   "id": "me_two_words_100_morning",
+   "set": "MORNING",
+   "order": 15,
+   "title": "দুটি প্রিয় বাক্য — সুবহানাল্লাহি ওয়া বিহামদিহি, সুবহানাল্লাহিল আযিম",
+   "arabic": "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ",
+   "pron": "সুবহানাল্লাহি ওয়া বিহামদিহি, সুবহানাল্লাহিল আযিম।",
+   "meaning": "আল্লাহর পবিত্রতা ঘোষণা করছি তাঁর প্রশংসার সাথে; মহান আল্লাহর পবিত্রতা ঘোষণা করছি।",
+   "count": 100,
+   "ref": "সহিহ বুখারি ৭৫৬৩, ৬৪০৫; সহিহ মুসলিম ২৬৯২, ২৬৯৪",
+   "grading": "সহিহ",
+   "note": "এক পাঠে দুটো আমল: (১) দুটি বাক্য জিহ্বায় হালকা, মিজানে ভারী, দয়াময়ের কাছে প্রিয় — বুখারির শেষ হাদিস (৭৫৬৩); (২) সকাল-সন্ধ্যায় ১০০ বার \"সুবহানাল্লাহি ওয়া বিহামদিহি\" — কিয়ামতে এর চেয়ে উত্তম আমল কেউ আনবে না (মুসলিম ২৬৯২), দিনে ১০০ বার — গুনাহ সমুদ্রের ফেনার সমান হলেও মাফ (বুখারি ৬৪০৫)। পুরো বাক্যে প্রথম অংশটা পড়া হয়েই যায়। কেউ হুবহু শব্দে আলাদা পড়তে চাইলে সেটিংস › দৈনন্দিন সহায়ক থেকে শুধু প্রথম অংশ বেছে নিন।",
+   "reviewed_by": null,
+   "core": true,
+   "alt": "combined"
   },
   {
    "id": "me_subhanallah_100_evening",
@@ -392,7 +436,25 @@
    "ref": "সহিহ মুসলিম ২৬৯২",
    "grading": "সহিহ",
    "note": "সকালে ও সন্ধ্যায় ১০০ বার পড়লে কিয়ামতের দিন এর চেয়ে উত্তম আমল নিয়ে কেউ আসবে না — যে সমান বা বেশি পড়েছে সে ছাড়া।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true,
+   "alt": "single"
+  },
+  {
+   "id": "me_two_words_100_evening",
+   "set": "EVENING",
+   "order": 13,
+   "title": "দুটি প্রিয় বাক্য — সুবহানাল্লাহি ওয়া বিহামদিহি, সুবহানাল্লাহিল আযিম",
+   "arabic": "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ",
+   "pron": "সুবহানাল্লাহি ওয়া বিহামদিহি, সুবহানাল্লাহিল আযিম।",
+   "meaning": "আল্লাহর পবিত্রতা ঘোষণা করছি তাঁর প্রশংসার সাথে; মহান আল্লাহর পবিত্রতা ঘোষণা করছি।",
+   "count": 100,
+   "ref": "সহিহ বুখারি ৭৫৬৩, ৬৪০৫; সহিহ মুসলিম ২৬৯২, ২৬৯৪",
+   "grading": "সহিহ",
+   "note": "এক পাঠে দুটো আমল: (১) দুটি বাক্য জিহ্বায় হালকা, মিজানে ভারী, দয়াময়ের কাছে প্রিয় — বুখারির শেষ হাদিস (৭৫৬৩); (২) সকাল-সন্ধ্যায় ১০০ বার \"সুবহানাল্লাহি ওয়া বিহামদিহি\" — কিয়ামতে এর চেয়ে উত্তম আমল কেউ আনবে না (মুসলিম ২৬৯২), দিনে ১০০ বার — গুনাহ সমুদ্রের ফেনার সমান হলেও মাফ (বুখারি ৬৪০৫)। পুরো বাক্যে প্রথম অংশটা পড়া হয়েই যায়। কেউ হুবহু শব্দে আলাদা পড়তে চাইলে সেটিংস › দৈনন্দিন সহায়ক থেকে শুধু প্রথম অংশ বেছে নিন।",
+   "reviewed_by": null,
+   "core": true,
+   "alt": "combined"
   },
   {
    "id": "e_baqarah_end",
@@ -406,7 +468,8 @@
    "ref": "সহিহ বুখারি ৫০০৯, সহিহ মুসলিম ৮০৭",
    "grading": "সহিহ",
    "note": "রাতে পড়লে তা তার জন্য যথেষ্ট হবে।",
-   "reviewed_by": null
+   "reviewed_by": null,
+   "core": true
   },
   {
    "id": "s_istighfar_3",

@@ -435,7 +435,7 @@ object Engine {
     fun azkarTap(ctx: Context, date: LocalDate, set: AzkarSet, itemId: String, newCount: Int): Boolean {
         val store = LogStore.get(ctx)
         store.setAzkarCount(date, itemId, newCount)
-        val items = AzkarRepo.forSet(ctx, set)
+        val items = AzkarRepo.forToday(ctx, set, date)
         val done = Azkar.isDone(items, store.azkarCounts(date))
         if (done && (date to set) !in store.azkarDone(date, date)) {
             store.markAzkarDone(date, set)

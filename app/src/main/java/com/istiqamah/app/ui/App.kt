@@ -105,8 +105,11 @@ fun App(
         r != null && r.startsWith("qlesson:") -> QuranLessonScreen(vm, r.removePrefix("qlesson:"), open) { route = "qlessons" }
         r == "asl" -> AslThikanaScreen(vm, open, back)
         r != null && r.startsWith("dhikr:") -> {
-            val set = runCatching { com.istiqamah.app.core.DhikrSet.valueOf(r.removePrefix("dhikr:")) }.getOrDefault(com.istiqamah.app.core.DhikrSet.AFTER_PRAYER_EASY)
-            DhikrScreen(vm, set, open, back)
+            // v0.21: "dhikr:SET@PRAYER" — নোটিফিকেশন থেকে এলে কোন নামাজের ঘরে টিক যাবে
+            val (sName, pName) = r.removePrefix("dhikr:").split("@").let { it[0] to it.getOrNull(1) }
+            val set = runCatching { com.istiqamah.app.core.DhikrSet.valueOf(sName) }.getOrDefault(com.istiqamah.app.core.DhikrSet.AFTER_PRAYER_EASY)
+            val pr = pName?.let { n -> runCatching { com.istiqamah.app.core.Prayer.valueOf(n) }.getOrNull() }
+            DhikrScreen(vm, set, open, pr, back)
         }
         r == "sins" -> SinsScreen(vm, back)
         r == "weekly" -> WeeklyScreen(vm, back)

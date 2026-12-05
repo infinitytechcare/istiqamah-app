@@ -109,7 +109,11 @@ object Daily {
 
 data class TasbihStep(val arabic: String, val bn: String, val count: Int)
 
-enum class DhikrSet(val bn: String) { AFTER_PRAYER_EASY("নামাজের পর (সহজ ১০-১০-১০)"), AFTER_PRAYER_FULL("নামাজের পর (৩৩-৩৩-৩৪)"), SLEEP("ঘুমের সময় (৩৩-৩৩-৩৪)"), DUROOD_80("জুমার দিন আসরের পর দরুদ (৮০)") }
+enum class DhikrSet(val bn: String) {
+    AFTER_PRAYER_EASY("নামাজের পর (সহজ ১০-১০-১০)"), AFTER_PRAYER_FULL("নামাজের পর (৩৩-৩৩-৩৪)"), SLEEP("ঘুমের সময় (৩৩-৩৩-৩৪)"), DUROOD_80("জুমার দিন আসরের পর দরুদ (৮০)"),
+    // v0.21
+    NAR_7("ফজর ও মাগরিবের পর — জাহান্নাম থেকে মুক্তি (৭)"), MARKET("বাজারে ঢুকে দোয়া"), TWO_WORDS("দুটি প্রিয় বাক্য (১০০)"),
+}
 
 object Dhikr {
     private fun three(n1: Int, n2: Int, n3: Int) = listOf(
@@ -126,10 +130,29 @@ object Dhikr {
         DhikrSet.AFTER_PRAYER_FULL -> three(33, 33, 34)
         DhikrSet.SLEEP -> three(33, 33, 34)
         DhikrSet.DUROOD_80 -> listOf(TasbihStep(DUROOD_AR, DUROOD_BN, 80))
+        DhikrSet.NAR_7 -> listOf(TasbihStep(NAR_AR, NAR_BN, 7))
+        DhikrSet.MARKET -> listOf(TasbihStep(MARKET_AR, MARKET_BN, 1))
+        DhikrSet.TWO_WORDS -> listOf(TasbihStep(TWO_WORDS_AR, TWO_WORDS_BN, 100))
     }
+
+    const val NAR_AR = "اللَّهُمَّ أَجِرْنِي مِنَ النَّارِ"
+    const val NAR_BN = "আল্লাহুম্মা আজিরনি মিনান নার — হে আল্লাহ, আমাকে জাহান্নাম থেকে রক্ষা করুন"
+    const val MARKET_AR = "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، يُحْيِي وَيُمِيتُ، وَهُوَ حَيٌّ لَا يَمُوتُ، بِيَدِهِ الْخَيْرُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ"
+    const val MARKET_BN = "লা ইলাহা ইল্লাল্লাহু ওয়াহদাহু লা শারিকা লাহু, লাহুল মুলকু ওয়া লাহুল হামদু, ইউহয়ি ওয়া ইউমিতু, ওয়া হুয়া হাইয়ুন লা ইয়ামুতু, বিয়াদিহিল খাইরু, ওয়া হুয়া আলা কুল্লি শাইয়িন কাদির"
+    const val MARKET_MEANING = "আল্লাহ ছাড়া কোনো ইলাহ নেই, তিনি একক, তাঁর কোনো শরিক নেই। রাজত্ব তাঁরই, প্রশংসা তাঁরই। তিনি জীবন দেন ও মৃত্যু দেন, আর তিনি চিরঞ্জীব — কখনো মরবেন না। কল্যাণ তাঁরই হাতে, আর তিনি সবকিছুর ওপর ক্ষমতাবান।"
+    const val TWO_WORDS_AR = "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ"
+    const val TWO_WORDS_BN = "সুবহানাল্লাহি ওয়া বিহামদিহি, সুবহানাল্লাহিল আযিম"
 
     /** দলিল — grading সহ; দুর্বলটা স্পষ্ট করে চিহ্নিত */
     data class Proof(val text: String, val ref: String, val weak: Boolean = false)
+
+    /** বুখারির শেষ হাদিস + সকাল-সন্ধ্যার ১০০ বার — এক পাঠে দুটোই */
+    val TWO_WORDS_PROOFS = listOf(
+        Proof("দুটি বাক্য জিহ্বায় হালকা, মিজানে ভারী, দয়াময়ের কাছে প্রিয়: সুবহানাল্লাহি ওয়া বিহামদিহি, সুবহানাল্লাহিল আযিম।", "সহিহ বুখারি ৭৫৬৩ (বুখারির শেষ হাদিস), সহিহ মুসলিম ২৬৯৪"),
+        Proof("যে সকালে ও সন্ধ্যায় ১০০ বার সুবহানাল্লাহি ওয়া বিহামদিহি বলে, কিয়ামতের দিন কেউ এর চেয়ে উত্তম কিছু নিয়ে আসবে না — শুধু সে ছাড়া যে সমান বা বেশি বলেছে।", "সহিহ মুসলিম ২৬৯২"),
+        Proof("যে দিনে ১০০ বার সুবহানাল্লাহি ওয়া বিহামদিহি বলে, তার গুনাহ সমুদ্রের ফেনার সমান হলেও মাফ করা হয়।", "সহিহ বুখারি ৬৪০৫"),
+        Proof("যে সুবহানাল্লাহিল আযিম ওয়া বিহামদিহি বলে, তার জন্য জান্নাতে একটি খেজুর গাছ লাগানো হয়।", "জামে তিরমিযি ৩৪৬৪ (হাসান সহিহ)"),
+    )
 
     val PROOFS: Map<DhikrSet, List<Proof>> = mapOf(
         DhikrSet.AFTER_PRAYER_EASY to listOf(
@@ -149,8 +172,61 @@ object Dhikr {
             Proof("জুমার দিনে একটা মুহূর্ত আছে, তখন আল্লাহর কাছে যা চাওয়া হয় তিনি দেন — তা আসরের পরের শেষ সময়ে খোঁজো।", "সুনানে আবু দাউদ ১০৪৮ (সহিহ)"),
             Proof("জুমার দিন আসরের পর জায়গা থেকে ওঠার আগে ৮০ বার এই দরুদ পড়লে ৮০ বছরের গুনাহ মাফ হয় এবং ৮০ বছরের ইবাদতের সওয়াব লেখা হয়।", "ইবনে শাহিন ও ইবনে বাশকুওয়াল; আল-কাওলুল বাদি' (সাখাভি) — ফজিলতের বর্ণনা, সনদ দুর্বল", weak = true),
         ),
+        DhikrSet.NAR_7 to listOf(
+            Proof("যে আল্লাহর কাছে তিনবার জান্নাত চায়, জান্নাত বলে: হে আল্লাহ, তাকে জান্নাতে প্রবেশ করান। আর যে তিনবার জাহান্নাম থেকে আশ্রয় চায়, জাহান্নাম বলে: হে আল্লাহ, তাকে জাহান্নাম থেকে রক্ষা করুন।", "জামে তিরমিযি ২৫৭২, সুনানে ইবনে মাজাহ ৪৩৪০ (সহিহ)"),
+            Proof("ফজরের নামাজ শেষে কারো সাথে কথা বলার আগে সাতবার বলো: আল্লাহুম্মা আজিরনি মিনান নার — সেদিন মারা গেলে আল্লাহ তোমার জন্য জাহান্নাম থেকে মুক্তি লিখে দেবেন। মাগরিবের পরও একইভাবে — সেই রাতে মারা গেলে একই।", "সুনানে আবু দাউদ ৫০৭৯ — ইবনে হিব্বান সহিহ, ইবনে হাজার হাসান বলেছেন; আলবানি দুর্বল বলেছেন (সিলসিলা দয়িফা ১৬২৪)", weak = true),
+        ),
+        DhikrSet.MARKET to listOf(
+            Proof("যে বাজারে প্রবেশ করে এই দোয়া পড়ে, আল্লাহ তার জন্য দশ লক্ষ নেকি লেখেন, দশ লক্ষ গুনাহ মুছে দেন, দশ লক্ষ মর্যাদা বাড়ান (এক বর্ণনায়: আর জান্নাতে তার জন্য একটি ঘর বানান)।", "জামে তিরমিযি ৩৪২৮–৩৪২৯, সুনানে ইবনে মাজাহ ২২৩৫ — আলবানি হাসান বলেছেন; কিছু মুহাদ্দিসের মতে দুর্বল", weak = true),
+            Proof("আল্লাহর কাছে সবচেয়ে প্রিয় জায়গা মসজিদ, আর সবচেয়ে অপছন্দের জায়গা বাজার।", "সহিহ মুসলিম ৬৭১"),
+        ),
+        DhikrSet.TWO_WORDS to TWO_WORDS_PROOFS,
     )
 
     /** আয়াতুল কুরসি — ২:২৫৫ */
     val AYATUL_KURSI = AyahRef(2, 255)
+
+    /** দুর্বল/মতভেদপূর্ণ বর্ণনার নিচে যে ব্যাখ্যা দেখাই */
+    fun weakNote(s: DhikrSet): String? = when (s) {
+        DhikrSet.DUROOD_80 -> "হলুদ অংশটা ফজিলতের বর্ণনা — সনদ দুর্বল, তবে জাল নয়; আলেমদের মতে ফজিলতের ক্ষেত্রে আমল করা যায়। মূল ভিত্তি ওপরের সহিহ হাদিস দুটি।"
+        DhikrSet.NAR_7 -> "হলুদ হাদিসটির সনদ নিয়ে মুহাদ্দিসদের মতভেদ আছে — কেউ হাসান, কেউ দুর্বল বলেছেন। জাহান্নাম থেকে আশ্রয় চাওয়ার মূল ভিত্তি ওপরের সহিহ হাদিস, আর দোয়াটির অর্থ নিজেই সুন্দর।"
+        DhikrSet.MARKET -> "হলুদ হাদিসটি হাসান — কিছু মুহাদ্দিসের মতে দুর্বল। বাজার গাফিলতির জায়গা; সেখানে আল্লাহকে স্মরণ করা নিজেই বড় আমল।"
+        else -> null
+    }
+}
+
+// ---------------------------------------------------------------------
+// v0.21: প্রতি নামাজের পর আলাদা চেকমার্ক — ১০-১০-১০ তাসবিহ, আয়াতুল কুরসি,
+// আর ফজর-মাগরিবের পর ৭ বার "আজিরনি মিনান নার"
+// ---------------------------------------------------------------------
+
+enum class AfterPrayerItem(val code: String, val bn: String) {
+    TASBIH("AP", "তাসবিহ ১০-১০-১০"), KURSI("AK", "আয়াতুল কুরসি"), NAR("NAR", "আজিরনি মিনান নার ৭");
+
+    /** কোন নামাজের পরে প্রযোজ্য */
+    fun appliesTo(p: Prayer) = this != NAR || p == Prayer.FAJR || p == Prayer.MAGHRIB
+}
+
+object AfterPrayer {
+    fun key(d: LocalDate, p: Prayer, item: AfterPrayerItem) = "$d|${item.code}:${p.name}"
+
+    data class Summary(val tasbih: Int, val kursi: Int, val nar: Int)
+
+    fun summary(d: LocalDate, done: Set<String>) = Summary(
+        Prayer.entries.count { key(d, it, AfterPrayerItem.TASBIH) in done },
+        Prayer.entries.count { key(d, it, AfterPrayerItem.KURSI) in done },
+        Prayer.entries.count { AfterPrayerItem.NAR.appliesTo(it) && key(d, it, AfterPrayerItem.NAR) in done },
+    )
+
+    /**
+     * কাউন্টার শেষ হলে কোন নামাজের ঘরে টিক যাবে: যে ওয়াক্ত চলছে সেটা, নইলে
+     * আজকের সর্বশেষ শুরু হওয়া ওয়াক্ত (ইশার পর মাঝরাতে = ইশা)। ফজরের আগে কিছুই না।
+     */
+    fun currentPrayer(now: ZonedDateTime, windows: List<PrayerWindow>): Prayer? =
+        windows.firstOrNull { it.contains(now) }?.prayer
+            ?: windows.filter { !it.start.isAfter(now) }.maxByOrNull { it.start }?.prayer
+
+    /** নোটিফিকেশনের বোতামে টিক দেওয়ার পর বাকি কী আছে */
+    fun remaining(d: LocalDate, p: Prayer, done: Set<String>, withNar: Boolean): List<AfterPrayerItem> =
+        AfterPrayerItem.entries.filter { (it != AfterPrayerItem.NAR || withNar) && it.appliesTo(p) && key(d, p, it) !in done }
 }

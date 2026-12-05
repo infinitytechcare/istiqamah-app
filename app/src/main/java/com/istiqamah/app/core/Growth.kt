@@ -263,6 +263,10 @@ data class AzkarItem(
     /** ফজিলত বা নির্দেশনা, যেমন "ফজর ও মাগরিবের পর ৩ বার" */
     val noteBn: String = "",
     val reviewedBy: String? = null,
+    /** v0.21: প্রতিদিনের মূল আযকার (false = দিনে দিনে ঘুরে আসা অতিরিক্ত) */
+    val core: Boolean = true,
+    /** v0.21: একই যিকিরের দুই রূপ — "combined" (দুটি বাক্য একসাথে) বা "single" */
+    val alt: String = "",
 )
 
 object Azkar {
@@ -276,6 +280,25 @@ object Azkar {
 
     fun isDone(items: List<AzkarItem>, counts: Map<String, Int>): Boolean =
         items.isNotEmpty() && items.all { (counts[it.id] ?: 0) >= it.count }
+
+    /** প্রতিদিন কয়টা অতিরিক্ত আযকার ঘুরে আসে */
+    const val EXTRAS_PER_DAY = 3
+
+    /**
+     * v0.21: আজকের তালিকা — সব মূল আযকার + অতিরিক্তগুলো থেকে [EXTRAS_PER_DAY]টা, পরপর দুই দিনে
+     * একই অতিরিক্ত ফেরে না (অতিরিক্ত অন্তত ২×[EXTRAS_PER_DAY]টা হলে)। [all] = সব প্রতিদিন।
+     * [combined] = "সুবহানাল্লাহি ওয়া বিহামদিহি, সুবহানাল্লাহিল আযিম" রূপ; না হলে শুধু প্রথম অংশ।
+     */
+    fun forDay(items: List<AzkarItem>, date: java.time.LocalDate, all: Boolean, combined: Boolean): List<AzkarItem> {
+        val wanted = items.filter { it.alt.isBlank() || it.alt == (if (combined) "combined" else "single") }.sortedBy { it.order }
+        if (all) return wanted
+        val extras = wanted.filter { !it.core }
+        if (extras.isEmpty()) return wanted
+        val k = minOf(EXTRAS_PER_DAY, extras.size)
+        val start = Math.floorMod(date.toEpochDay() * k, extras.size.toLong()).toInt()
+        val picked = (0 until k).map { extras[(start + it) % extras.size].id }.toSet()
+        return wanted.filter { it.core || it.id in picked }
+    }
 
     /** এখন কোন সেট পড়ার সময় (হোম স্ক্রিনে প্রস্তাব) */
     fun suggested(now: java.time.ZonedDateTime, windows: List<PrayerWindow>): AzkarSet? {

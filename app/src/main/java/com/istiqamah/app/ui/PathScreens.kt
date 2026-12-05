@@ -61,6 +61,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.istiqamah.app.core.AfterPrayer
+import com.istiqamah.app.core.AfterPrayerItem
 import com.istiqamah.app.core.Akhirah
 import com.istiqamah.app.core.AyahRef
 import com.istiqamah.app.core.Bn
@@ -68,6 +70,7 @@ import com.istiqamah.app.core.Dhikr
 import com.istiqamah.app.core.DhikrSet
 import com.istiqamah.app.core.GasSlot
 import com.istiqamah.app.core.MyStruggle
+import com.istiqamah.app.core.Prayer
 import com.istiqamah.app.core.QuizQ
 import com.istiqamah.app.core.QuranLessons
 import com.istiqamah.app.core.StruggleCard
@@ -150,14 +153,25 @@ private val WEEK_BN = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DhikrScreen(vm: AppVm, start: DhikrSet, open: (String) -> Unit, onBack: () -> Unit) {
+fun DhikrScreen(vm: AppVm, start: DhikrSet, open: (String) -> Unit, forPrayer: Prayer? = null, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val p = vm.prefs
     val data = rememberQuran()
     val today = remember { Engine.today(ctx) }
     var set by remember { mutableStateOf(start) }
-    var done by remember(set) { mutableStateOf("$today|${set.name}" in p.dhikrDone) }
+    var ticks by remember { mutableStateOf(p.dhikrDone) }
+    val done = "$today|${set.name}" in ticks
     val steps = Dhikr.steps(set)
+    // কাউন্টার শেষ হলে কোন নামাজের ঘরে টিক যাবে
+    var target by remember {
+        mutableStateOf(forPrayer ?: Engine.windows(ctx, today)?.let { AfterPrayer.currentPrayer(Engine.now(ctx), it) })
+    }
+    val afterPrayer = set == DhikrSet.AFTER_PRAYER_EASY || set == DhikrSet.AFTER_PRAYER_FULL || set == DhikrSet.NAR_7
+    fun tick(pr: Prayer, item: AfterPrayerItem, on: Boolean) {
+        p.toggleDhikr(AfterPrayer.key(today, pr, item), on)
+        ticks = p.dhikrDone
+        com.istiqamah.app.notify.Notifier.afterPrayerDhikr(ctx, today, pr, quiet = true, onlyIfShown = true)
+    }
 
     Page("যিকির", "সহজ আমল — কিন্তু আমলকারী কম", onBack) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -170,36 +184,121 @@ fun DhikrScreen(vm: AppVm, start: DhikrSet, open: (String) -> Unit, onBack: () -
         }
         Spacer(Modifier.height(8.dp))
 
-        key(set) {
+        if (afterPrayer) {
+            AfterPrayerGrid(ticks, today, target, p.dhikrNar || set == DhikrSet.NAR_7, onTarget = { target = it }, onTick = ::tick)
+            Spacer(Modifier.height(10.dp))
+        }
+
+        key(set, target) {
             TasbihCounter(
-                steps = steps, doneTitle = "আলহামদুলিল্লাহ — আজ ${set.bn} পূর্ণ ✓", alreadyDone = done,
-                onDone = { done = true; p.markDhikr(today, set.name) },
+                steps = steps,
+                doneTitle = when {
+                    afterPrayer && target != null -> "আলহামদুলিল্লাহ — ${poss(target!!)} ঘরে টিক দেওয়া হলো ✓"
+                    else -> "আলহামদুলিল্লাহ — আজ ${set.bn} পূর্ণ ✓"
+                },
+                alreadyDone = when {
+                    set == DhikrSet.NAR_7 -> target?.let { AfterPrayerItem.NAR.appliesTo(it) && AfterPrayer.key(today, it, AfterPrayerItem.NAR) in ticks } ?: done
+                    afterPrayer -> target?.let { AfterPrayer.key(today, it, AfterPrayerItem.TASBIH) in ticks } ?: done
+                    else -> done
+                },
+                onDone = {
+                    p.markDhikr(today, set.name)
+                    val t = target
+                    if (t != null && set == DhikrSet.NAR_7 && AfterPrayerItem.NAR.appliesTo(t)) tick(t, AfterPrayerItem.NAR, true)
+                    else if (t != null && afterPrayer && set != DhikrSet.NAR_7) tick(t, AfterPrayerItem.TASBIH, true)
+                    ticks = p.dhikrDone
+                },
             )
+        }
+        if (set == DhikrSet.NAR_7) Sub("ফজর বা মাগরিবের সালাম ফিরিয়ে, কারো সাথে কথা বলার আগে।")
+        if (set == DhikrSet.MARKET) {
+            Spacer(Modifier.height(6.dp))
+            SectionCard {
+                Text("অর্থ", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Gold)
+                Text(Dhikr.MARKET_MEANING, fontSize = 15.sp, color = Ink, lineHeight = 23.sp)
+                Spacer(Modifier.height(4.dp))
+                Sub("বাজার, শপিং মল বা দোকানে ঢোকার সময় একবার। বাজারে মানুষ সাধারণত আল্লাহকে ভুলে থাকে — সেখানে তাঁকে স্মরণ করাই এই আমলের সৌন্দর্য।")
+            }
         }
         Spacer(Modifier.height(12.dp))
 
-        if (set != DhikrSet.DUROOD_80) {
+        if (afterPrayer && set != DhikrSet.NAR_7 || set == DhikrSet.SLEEP) {
             Text("আয়াতুল কুরসি", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Gold)
             Spacer(Modifier.height(4.dp))
             AyahBlock(data, Dhikr.AYATUL_KURSI, open, p.quranScript == 0)
+            val t = target
+            if (afterPrayer && t != null) {
+                val k = AfterPrayer.key(today, t, AfterPrayerItem.KURSI) in ticks
+                OutlinedButton(onClick = { tick(t, AfterPrayerItem.KURSI, !k) }, contentPadding = TightPad, modifier = Modifier.padding(top = 6.dp)) {
+                    Text(if (k) "${t.bn} — আয়াতুল কুরসি পড়েছি ✓" else "${t.bn} — আয়াতুল কুরসি পড়েছি", color = Emerald800, maxLines = 1, softWrap = false)
+                }
+            }
             Spacer(Modifier.height(12.dp))
         }
 
         SectionCard {
             H("দলিল")
             Dhikr.PROOFS[set].orEmpty().forEach { ProofLine(it) }
-            if (Dhikr.PROOFS[set].orEmpty().any { it.weak }) {
-                Sub("হলুদ অংশটা ফজিলতের বর্ণনা — সনদ দুর্বল, তবে জাল নয়; আলেমদের মতে ফজিলতের ক্ষেত্রে আমল করা যায়। মূল ভিত্তি ওপরের সহিহ হাদিস দুটি।")
-            }
+            Dhikr.weakNote(set)?.let { Sub(it) }
         }
         Spacer(Modifier.height(8.dp))
         when (set) {
             DhikrSet.AFTER_PRAYER_EASY, DhikrSet.AFTER_PRAYER_FULL ->
                 TextButton(onClick = { open("azkar:AFTER_SALAH") }) { Text("নামাজের পরের পুরো আযকার ›", color = Emerald700) }
             DhikrSet.SLEEP -> TextButton(onClick = { open("azkar:SLEEP") }) { Text("ঘুমের পুরো আমল ›", color = Emerald700) }
-            DhikrSet.DUROOD_80 -> Unit
+            DhikrSet.TWO_WORDS -> TextButton(onClick = { open("azkar:MORNING") }) { Text("সকালের আযকারেও এটা আছে ›", color = Emerald700) }
+            else -> Unit
         }
         Sub("সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
+    }
+}
+
+/** "ফজরের", "ইশার" */
+internal fun poss(p: Prayer) = if (p == Prayer.ISHA) "ইশার" else p.bn + "ের"
+
+/**
+ * আজকের পাঁচ ওয়াক্ত × (তাসবিহ, কুরসি, আজিরনি) — প্রতিটা ঘরে সরাসরি টিক।
+ * নামাজের নামে ট্যাপ করলে কাউন্টার সেই ওয়াক্তের ঘরে টিক দেবে।
+ */
+@Composable
+private fun AfterPrayerGrid(
+    ticks: Set<String>, today: java.time.LocalDate, target: Prayer?, withNar: Boolean,
+    onTarget: (Prayer) -> Unit, onTick: (Prayer, AfterPrayerItem, Boolean) -> Unit,
+) {
+    val cols = AfterPrayerItem.entries.filter { it != AfterPrayerItem.NAR || withNar }
+    val s = AfterPrayer.summary(today, ticks)
+    SectionCard {
+        Text("আজ নামাজের পরে", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+        Sub("তাসবিহ ${Bn.num(s.tasbih)}/৫ · কুরসি ${Bn.num(s.kursi)}/৫" + if (withNar) " · আজিরনি ${Bn.num(s.nar)}/২" else "")
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(72.dp))
+            cols.forEach { c ->
+                Text(when (c) { AfterPrayerItem.TASBIH -> "তাসবিহ"; AfterPrayerItem.KURSI -> "কুরসি"; AfterPrayerItem.NAR -> "আজিরনি" },
+                    fontSize = 12.sp, color = Muted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
+            }
+        }
+        Prayer.entries.forEach { pr ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    (if (pr == target) "▸ " else "") + pr.bn, fontSize = 15.sp, maxLines = 1, softWrap = false,
+                    color = if (pr == target) Emerald700 else Ink, fontWeight = if (pr == target) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.width(72.dp).clickable { onTarget(pr) }.padding(vertical = 8.dp),
+                )
+                cols.forEach { c ->
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        if (c.appliesTo(pr)) {
+                            val on = AfterPrayer.key(today, pr, c) in ticks
+                            Box(
+                                Modifier.size(36.dp).background(if (on) Emerald700 else Emerald50, CircleShape).clickable { onTick(pr, c, !on) },
+                                contentAlignment = Alignment.Center,
+                            ) { Text(if (on) "✓" else "", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                        } else Text("—", color = Muted, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+        Sub("ঘরে ট্যাপ করে সরাসরি টিক দিন — গুনে পড়তে চাইলে নিচের কাউন্টার। নামাজের নামে ট্যাপ করলে কাউন্টার সেই ওয়াক্তের ঘরে টিক দেবে।")
     }
 }
 
@@ -289,8 +388,13 @@ fun DailyHelpersScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         SectionCard {
             H("🤍 যিকির")
             SwitchLine("নামাজের পর ১০-১০-১০ আর আয়াতুল কুরসি", "\"পড়েছি\" দেওয়ার পর ছোট একটা নীরব নোটিফিকেশন", p.dhikrAfterPrayer) { p.dhikrAfterPrayer = it; v++ }
+            SwitchLine("ফজর ও মাগরিবের পর ৭ বার \"আজিরনি মিনান নার\"", "কথা বলার আগে — নামাজের পরের নোটিফিকেশনে আলাদা টিক (হাদিসটির সনদে মতভেদ আছে, দলিলে লেখা)", p.dhikrNar) { p.dhikrNar = it; v++ }
             SwitchLine("জুমার দিন আসরের পর দরুদ", "জামাতের ১৫ মিনিট পরে (নইলে আসরের ২৫ মিনিট পরে); ৮০ বার গোনার কাউন্টার", p.jumuahDurood) { p.jumuahDurood = it; changed() }
             Sub("ঘুমের প্রস্তুতির নোটিফিকেশনে এখন ৩৩-৩৩-৩৪ আর আয়াতুল কুরসির কাউন্টার খোলে।")
+            Spacer(Modifier.height(6.dp))
+            Text("সকাল-সন্ধ্যার আযকার", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+            SwitchLine("সব আযকার প্রতিদিন", "বন্ধ থাকলে: মূল ৭–৮টা প্রতিদিন, বাকিগুলো থেকে দিনে ৩টা করে ঘুরে আসে — অল্প হলেও নিয়মিত", p.azkarAllDaily) { p.azkarAllDaily = it; changed() }
+            SwitchLine("১০০ বার — দুটি বাক্য একসাথে", "\"সুবহানাল্লাহি ওয়া বিহামদিহি, সুবহানাল্লাহিল আযিম\" — এক পাঠে বুখারির শেষ হাদিস আর মুসলিম ২৬৯২ দুটোই। বন্ধ করলে শুধু প্রথম অংশ।", p.azkarCombined) { p.azkarCombined = it; changed() }
             TextButton(onClick = { open("dhikr:AFTER_PRAYER_EASY") }) { Text("যিকিরের কাউন্টার খুলুন ›", color = Emerald700) }
         }
     }
@@ -760,12 +864,13 @@ fun PathHubScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
 
     Page("আমার পথ", "অল্প হলেও নিয়মিত", onBack) {
         Tile("📖 এই সপ্তাহের কুরআনের পাঠ", lesson.title + if (lesson.key in p.qLessonsDone) " ✓" else "", "qlesson:${lesson.key}")
+        val ap = AfterPrayer.summary(today, dhikr)
         Tile(
             "🤍 আজকের যিকির",
-            listOf(
-                "নামাজের পর" to "$today|AFTER_PRAYER_EASY", "ঘুমের আগে" to "$today|SLEEP",
-            ).joinToString(" · ") { (t, k) -> t + if (k in dhikr) " ✓" else "" } +
-                if (today.dayOfWeek == DayOfWeek.FRIDAY) " · আসরের পর দরুদ" + if ("$today|DUROOD_80" in dhikr) " ✓" else "" else "",
+            "নামাজের পর: তাসবিহ ${Bn.num(ap.tasbih)}/৫ · কুরসি ${Bn.num(ap.kursi)}/৫" + (if (p.dhikrNar) " · আজিরনি ${Bn.num(ap.nar)}/২" else "") + "\n" +
+                listOf("ঘুমের আগে" to "$today|SLEEP").joinToString(" · ") { (t, k) -> t + if (k in dhikr) " ✓" else "" } +
+                (if (today.dayOfWeek == DayOfWeek.FRIDAY) " · আসরের পর দরুদ" + if ("$today|DUROOD_80" in dhikr) " ✓" else "" else "") +
+                " · বাজারের দোয়া · দুটি প্রিয় বাক্য",
             "dhikr:AFTER_PRAYER_EASY",
         )
         // নাম বা সংখ্যার বিস্তারিত নয় — খুলতে পিন

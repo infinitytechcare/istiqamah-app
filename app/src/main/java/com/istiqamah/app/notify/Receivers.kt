@@ -75,6 +75,9 @@ class ActionReceiver : BroadcastReceiver() {
         /** v0.7: ইফতারের নোটিফিকেশন থেকে "রোজা রেখেছি" */
         const val ACTION_FAST_DONE = "com.istiqamah.app.FAST_DONE"
         const val EXTRA_STATUS = "status"
+        /** v0.21: নামাজের পরের যিকিরে টিক (তাসবিহ / কুরসি / আজিরনি) */
+        const val ACTION_DHIKR_TICK = "com.istiqamah.app.DHIKR_TICK"
+        const val EXTRA_ITEM = "item"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -103,6 +106,11 @@ class ActionReceiver : BroadcastReceiver() {
                 work { Engine.snooze(ctx, date, prayer, kind) }
             }
             ACTION_WUDU -> work { Engine.wuduGoing(ctx, date, prayer) }
+            ACTION_DHIKR_TICK -> {
+                val item = runCatching { com.istiqamah.app.core.AfterPrayerItem.valueOf(intent.getStringExtra(EXTRA_ITEM) ?: "") }.getOrNull() ?: return
+                com.istiqamah.app.data.Prefs(ctx).toggleDhikr(com.istiqamah.app.core.AfterPrayer.key(date, prayer, item), true)
+                Notifier.afterPrayerDhikr(ctx, date, prayer, quiet = true)
+            }
         }
     }
 }

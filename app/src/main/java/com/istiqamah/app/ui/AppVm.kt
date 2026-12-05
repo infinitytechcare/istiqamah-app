@@ -311,7 +311,10 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     // ---------- আযকার ----------
 
-    fun azkarItems(set: AzkarSet): List<AzkarItem> = AzkarRepo.forSet(ctx, set)
+    fun azkarItems(set: AzkarSet): List<AzkarItem> = AzkarRepo.forToday(ctx, set, todayState?.today ?: Engine.today(ctx))
+
+    /** v0.21: "পুরো তালিকা" — আজকের ঘুরে আসা অতিরিক্তের বাইরেরগুলোসহ */
+    fun azkarFullList(set: AzkarSet): List<AzkarItem> = AzkarRepo.fullList(ctx, set, todayState?.today ?: Engine.today(ctx))
 
     fun azkarCompletion(set: AzkarSet): Float = Azkar.completion(azkarItems(set), azkarCounts)
 

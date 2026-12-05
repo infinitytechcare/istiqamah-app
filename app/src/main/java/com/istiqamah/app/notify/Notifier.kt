@@ -17,6 +17,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.istiqamah.app.MainActivity
 import com.istiqamah.app.R
+import com.istiqamah.app.core.AfterPrayer
+import com.istiqamah.app.core.AfterPrayerItem
 import com.istiqamah.app.core.Amal
 import com.istiqamah.app.core.AzkarSet
 import com.istiqamah.app.core.Bn
@@ -321,6 +323,7 @@ object Notifier {
         home: Boolean = false, endsAtMillis: Long? = null, fullScreen: PendingIntent? = null,
         contentIntent: PendingIntent? = null, extraAction: NotificationCompat.Action? = null,
         female: Boolean = false, countdown: Boolean = home, sticky: Boolean = false,
+        moreActions: List<NotificationCompat.Action> = emptyList(), quiet: Boolean = false,
     ) {
         val openIntent = Intent(ctx, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -354,6 +357,8 @@ object Notifier {
             }
         }
         extraAction?.let { b.addAction(it) }
+        moreActions.forEach { b.addAction(it) }
+        if (quiet) b.setOnlyAlertOnce(true)
         if (sticky) b.setOngoing(true).setOnlyAlertOnce(true).setAutoCancel(false)
         if (countdown && endsAtMillis != null) {
             // ওয়াক্ত শেষ হতে কত বাকি — নোটিফিকেশনেই উল্টো গোনা ঘড়ি
@@ -403,7 +408,7 @@ object Notifier {
             NotifKind.AZKAR_MORNING, NotifKind.AZKAR_EVENING -> {
                 val set = if (kind == NotifKind.AZKAR_MORNING) AzkarSet.MORNING else AzkarSet.EVENING
                 if ((date to set) in store.azkarDone(date, date)) return
-                val n = AzkarRepo.forSet(ctx, set).size
+                val n = AzkarRepo.forToday(ctx, set, date).size
                 single("${set.bn}ের সময়", Amal.DHIKR, gain = true, intro = "${set.whenBn} — ${Bn.num(n)}টি যিকির, ১০–১৫ মিনিট।", route = "azkar:${set.name}", salt = set.code)
             }
             NotifKind.AZKAR_MORNING_LOSS, NotifKind.AZKAR_EVENING_LOSS -> {
@@ -624,17 +629,49 @@ object Notifier {
     /**
      * v0.19: নামাজে "পড়েছি" দেওয়ার পর ছোট, নীরব মনে করানো — ১০-১০-১০ তাসবিহ আর আয়াতুল কুরসি।
      * "দুটি অভ্যাস সহজ, কিন্তু আমলকারী কম" (আবু দাউদ ৫০৬৫, তিরমিযি ৩৪১০)।
+     * v0.21: প্রতিটার আলাদা "পড়েছি ✓" বোতাম — টিক দিলে বোতামটা সরে যায়, সব হলে নোটিফিকেশনও।
+     * ফজর-মাগরিবে (নিজে চালু করলে) কথা বলার আগে ৭ বার "আজিরনি মিনান নার"।
+     * [onlyIfShown] = অ্যাপ থেকে টিক দিলে — নোটিফিকেশন তখনো থাকলে শুধু হালনাগাদ।
      */
-    fun afterPrayerDhikr(ctx: Context, date: LocalDate, prayer: Prayer) {
-        if (!canPost(ctx) || !Prefs(ctx).dhikrAfterPrayer) return
-        createChannels(ctx)
+    fun afterPrayerDhikr(ctx: Context, date: LocalDate, prayer: Prayer, quiet: Boolean = false, onlyIfShown: Boolean = false) {
+        val prefs = Prefs(ctx)
+        if (!canPost(ctx) || !prefs.dhikrAfterPrayer) return
         val id = PlannedNotif(date, prayer, NotifKind.AFTER_PRAYER_DHIKR, Engine.now(ctx)).id
+        if (onlyIfShown) {
+            val shown = runCatching {
+                (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).activeNotifications.any { it.id == id }
+            }.getOrDefault(false)
+            if (!shown) return
+        }
+        val left = AfterPrayer.remaining(date, prayer, prefs.dhikrDone, prefs.dhikrNar)
+        if (left.isEmpty()) { NotificationManagerCompat.from(ctx).cancel(id); return }
+        createChannels(ctx)
+        val nar = AfterPrayerItem.NAR in left
+        val title = if (nar) "কথা বলার আগে — ৭ বার আজিরনি মিনান নার 🤍" else "নামাজের পর দুই মিনিট 🤍 · ${prayer.bn}"
+        val short = left.joinToString(" · ") { it.bn }
+        val body = listOfNotNull(
+            if (nar) "আল্লাহুম্মা আজিরনি মিনান নার (৭ বার) — ফজর ও মাগরিবের পর কারো সাথে কথা বলার আগে (আবু দাউদ ৫০৭৯; সনদে মতভেদ আছে)।" else null,
+            if (AfterPrayerItem.TASBIH in left) "১০ বার সুবহানাল্লাহ, ১০ বার আলহামদুলিল্লাহ, ১০ বার আল্লাহু আকবার — জিহ্বায় দেড়শ, মিজানে দেড় হাজার (আবু দাউদ ৫০৬৫, তিরমিযি ৩৪১০)।" else null,
+            if (AfterPrayerItem.KURSI in left) "আয়াতুল কুরসি — প্রতি ফরজ নামাজের পর পড়লে মৃত্যু ছাড়া জান্নাতের কোনো বাধা নেই (নাসায়ি আল-কুবরা, সহিহ)।" else null,
+            "পড়া হলে নিচের বোতামে টিক দিন, বা ট্যাপ করে গুনে গুনে পড়ুন।",
+        ).joinToString("\n")
+        val actions = left.map { item ->
+            val i = Intent(ctx, ActionReceiver::class.java)
+                .setAction(ActionReceiver.ACTION_DHIKR_TICK)
+                .putExtra(Engine.EXTRA_DATE, date.toString())
+                .putExtra(Engine.EXTRA_PRAYER, prayer.ordinal)
+                .putExtra(ActionReceiver.EXTRA_ITEM, item.name)
+            val pi = PendingIntent.getBroadcast(ctx, id * 10 + 4 + item.ordinal, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val label = when (item) {
+                AfterPrayerItem.TASBIH -> "তাসবিহ ✓"
+                AfterPrayerItem.KURSI -> "আয়াতুল কুরসি ✓"
+                AfterPrayerItem.NAR -> "আজিরনি ৭ ✓"
+            }
+            NotificationCompat.Action.Builder(0, label, pi).build()
+        }
         post(
-            ctx, id, CH_SUNNAH, "নামাজের পর দুই মিনিট 🤍",
-            "১০ সুবহানাল্লাহ, ১০ আলহামদুলিল্লাহ, ১০ আল্লাহু আকবার + আয়াতুল কুরসি",
-            "১০ বার সুবহানাল্লাহ, ১০ বার আলহামদুলিল্লাহ, ১০ বার আল্লাহু আকবার — জিহ্বায় দেড়শ, মিজানে দেড় হাজার (আবু দাউদ ৫০৬৫, তিরমিযি ৩৪১০)।\n" +
-                "আর আয়াতুল কুরসি — প্রতি ফরজ নামাজের পর পড়লে মৃত্যু ছাড়া জান্নাতের কোনো বাধা নেই (নাসায়ি আল-কুবরা, সহিহ)।\n\nট্যাপ করে গুনে গুনে পড়ুন।",
-            null, null, date, route = "dhikr:AFTER_PRAYER_EASY",
+            ctx, id, CH_SUNNAH, title, short, body, null, null, date,
+            route = "dhikr:AFTER_PRAYER_EASY@${prayer.name}", moreActions = actions, quiet = quiet,
         )
     }
 
