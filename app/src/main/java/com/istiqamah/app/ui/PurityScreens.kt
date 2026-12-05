@@ -228,3 +228,78 @@ fun GhuslScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         Sub("সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
     }
 }
+
+// ---------------------------------------------------------------------
+// v0.23: মুসলমানের হাসি — প্রতিদিন একটা কার্ড
+// ---------------------------------------------------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun JoyScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val today = remember { Engine.today(ctx) }
+    val order = remember { com.istiqamah.app.core.Joy.interleaved() }
+    val todays = remember { com.istiqamah.app.core.Joy.forDay(today) }
+    var idx by remember { mutableIntStateOf(order.indexOf(todays).coerceAtLeast(0)) }
+    var filter by remember { mutableStateOf<com.istiqamah.app.core.JoyType?>(null) }
+    var showRules by remember { mutableStateOf(false) }
+    val list = remember(filter) { if (filter == null) order else order.filter { it.type == filter } }
+    val card = list[Math.floorMod(idx, list.size)]
+
+    Page("মুসলমানের হাসি", "নবীজি ﷺ রসিকতা করতেন — কিন্তু সত্য ছাড়া বলতেন না", onBack) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = filter == null, onClick = { filter = null; idx = order.indexOf(todays) }, label = { Text("আজকের") },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White))
+            com.istiqamah.app.core.JoyType.entries.forEach { t ->
+                FilterChip(selected = filter == t, onClick = { filter = t; idx = 0 }, label = { Text("${t.emoji} ${t.bn.substringBefore(" —")}", fontSize = 13.sp) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        JoyCardView(card, isToday = filter == null && card == todays)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { idx-- }, contentPadding = TightPad) { Text("‹ আগেরটা", color = Emerald700) }
+            Spacer(Modifier.weight(1f))
+            Text("${Bn.num(Math.floorMod(idx, list.size) + 1)}/${Bn.num(list.size)}", fontSize = 13.sp, color = Muted)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { idx++ }, contentPadding = TightPad) { Text("পরেরটা ›", color = Emerald700) }
+        }
+        Spacer(Modifier.height(8.dp))
+        SectionCard {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("হাসির আদব ও সীমারেখা", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Emerald800, modifier = Modifier.weight(1f))
+                TextButton(onClick = { showRules = !showRules }, contentPadding = TightPad) { Text(if (showRules) "লুকান" else "দেখুন", color = Emerald700) }
+            }
+            com.istiqamah.app.core.Joy.LIMITS.forEach { Text("• $it", fontSize = 14.sp, color = Ink, lineHeight = 21.sp) }
+            if (showRules) {
+                Spacer(Modifier.height(6.dp))
+                com.istiqamah.app.core.Joy.PRINCIPLES.forEach { ProofLine(it) }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Sub("📜 লোককথাগুলো শুধু শিক্ষার জন্য বানানো গল্প — হাদিস বা সত্য ঘটনা নয়। হলুদ চিহ্ন মানে বর্ণনার সনদে মতভেদ আছে। সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
+    }
+}
+
+@Composable
+private fun JoyCardView(c: com.istiqamah.app.core.JoyCard, isToday: Boolean) {
+    val folk = c.grade == com.istiqamah.app.core.JoyGrade.FOLK
+    val disputed = c.grade == com.istiqamah.app.core.JoyGrade.DISPUTED
+    SectionCard {
+        Text((if (isToday) "আজকের কার্ড · " else "") + c.type.emoji + " " + c.type.bn, fontSize = 12.sp, color = if (folk) Color(0xFF7A5BA6) else Gold)
+        Spacer(Modifier.height(4.dp))
+        Text(c.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Emerald800, lineHeight = 27.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(c.story, fontSize = 16.sp, color = Ink, lineHeight = 25.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("🌱 " + c.lesson, fontSize = 15.sp, color = Emerald700, lineHeight = 23.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "— ${c.ref}" + if (!folk) " · ${c.grade.bn}" else "",
+            fontSize = 12.sp, color = if (disputed) Color(0xFF9A6A00) else Muted,
+            modifier = Modifier.fillMaxWidth()
+                .background(if (disputed) SoftGold else if (folk) Color(0xFFF1ECF8) else Color.Transparent, RoundedCornerShape(8.dp))
+                .padding(if (disputed || folk) 6.dp else 0.dp),
+        )
+    }
+}
