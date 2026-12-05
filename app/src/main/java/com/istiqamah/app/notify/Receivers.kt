@@ -77,6 +77,8 @@ class ActionReceiver : BroadcastReceiver() {
         const val EXTRA_STATUS = "status"
         /** v0.21: নামাজের পরের যিকিরে টিক (তাসবিহ / কুরসি / আজিরনি) */
         const val ACTION_DHIKR_TICK = "com.istiqamah.app.DHIKR_TICK"
+        /** v0.22: পবিত্রতার ডাক থেকে "হয়ে গেছে" */
+        const val ACTION_GHUSL_DONE = "com.istiqamah.app.GHUSL_DONE"
         const val EXTRA_ITEM = "item"
     }
 
@@ -85,6 +87,10 @@ class ActionReceiver : BroadcastReceiver() {
         if (intent.action == ACTION_FAST_DONE) {
             val d = runCatching { LocalDate.parse(intent.getStringExtra(Engine.EXTRA_DATE)) }.getOrNull() ?: Engine.today(ctx)
             work { Engine.logFast(ctx, d, com.istiqamah.app.core.FastStatus.FASTED) }
+            return
+        }
+        if (intent.action == ACTION_GHUSL_DONE) {
+            work { Engine.ghuslDone(ctx) }
             return
         }
         if (intent.action == ACTION_PAUSE_END) {

@@ -1,0 +1,230 @@
+package com.istiqamah.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.istiqamah.app.core.Bn
+import com.istiqamah.app.core.FazlWhen
+import com.istiqamah.app.core.Ghusl
+import com.istiqamah.app.core.GhuslStage
+import com.istiqamah.app.core.SurahFazail
+import com.istiqamah.app.core.SurahFazl
+import com.istiqamah.app.engine.Engine
+
+// =====================================================================
+// v0.22: সূরার ফজিলত · পবিত্রতা (ফরজ গোসলের ডাক)
+// =====================================================================
+
+private val SoftGold = Color(0xFFFBF1E0)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SurahFazailScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val p = vm.prefs
+    val data = rememberQuran()
+    val today = remember { Engine.today(ctx) }
+    var ticks by remember { mutableStateOf(p.dhikrDone) }
+    var expanded by remember { mutableStateOf<String?>(null) }
+
+    Page("সূরার ফজিলত", "পুরো সূরা আর ছোট অংশ — সহিহ দলিলসহ", onBack) {
+        Sub("প্রতিটায় \"আজ পড়েছি\" টিক দিন — শেষ সাত দিনের হিসাব দেখাবে। হলুদ অংশ মানে বর্ণনাটির সনদে মতভেদ আছে।")
+        Spacer(Modifier.height(10.dp))
+        SurahFazail.ALL.forEach { f ->
+            FazlCard(f, today, ticks, expanded == f.key, data, open, p.quranScript == 0,
+                onExpand = { expanded = if (expanded == f.key) null else f.key },
+                onTick = { on -> p.toggleDhikr(SurahFazail.key(today, f), on); ticks = p.dhikrDone },
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+        Sub("সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
+    }
+}
+
+@Composable
+private fun FazlCard(
+    f: SurahFazl, today: java.time.LocalDate, ticks: Set<String>, expanded: Boolean,
+    data: com.istiqamah.app.data.QuranData?, open: (String) -> Unit, indoPak: Boolean,
+    onExpand: () -> Unit, onTick: (Boolean) -> Unit,
+) {
+    val done = SurahFazail.key(today, f) in ticks
+    val (n, of) = SurahFazail.streak(f, today, ticks)
+    SectionCard {
+        Text(f.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+        Text(
+            f.whenRead.bn + " · " + if (f.whenRead == FazlWhen.FRIDAY) "শেষ ${Bn.num(of)} জুমায় ${Bn.num(n)} বার" else "শেষ ৭ দিনে ${Bn.num(n)} দিন",
+            fontSize = 13.sp, color = Gold,
+        )
+        Spacer(Modifier.height(4.dp))
+        f.proofs.forEach { ProofLine(it) }
+        if (expanded) {
+            Spacer(Modifier.height(4.dp))
+            Text(f.tip, fontSize = 14.sp, color = Emerald700, lineHeight = 21.sp)
+            Spacer(Modifier.height(6.dp))
+            f.parts.forEach { r ->
+                AyahBlock(data, r, open, indoPak, SoftGold)
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            if (SurahFazail.dueToday(f, today)) {
+                if (done) Button(onClick = { onTick(false) }, contentPadding = TightPad, colors = ButtonDefaults.buttonColors(containerColor = Emerald700)) {
+                    Text("আজ পড়েছি ✓", maxLines = 1, softWrap = false)
+                } else OutlinedButton(onClick = { onTick(true) }, contentPadding = TightPad) {
+                    Text("আজ পড়েছি", color = Emerald800, maxLines = 1, softWrap = false)
+                }
+            } else Text("শুক্রবারে টিক দেওয়া যাবে", fontSize = 13.sp, color = Muted)
+            Spacer(Modifier.weight(1f))
+            if (f.whole) {
+                TextButton(onClick = {
+                    val d = data
+                    open(if (d != null) "reader:${d.index.pageOf(d.index.idOf(f.surah, 1))}" else "reader")
+                }, contentPadding = TightPad) { Text("কুরআনে খুলুন ›", color = Emerald700, maxLines = 1, softWrap = false) }
+            }
+            TextButton(onClick = onExpand, contentPadding = TightPad) {
+                Text(if (expanded) "কম দেখুন" else if (f.whole) "পরামর্শ" else "আয়াত দেখুন", color = Emerald700, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// পবিত্রতা — ফরজ গোসল বাকি থাকলে সময় হিসাব করে ডাক
+// ---------------------------------------------------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GhuslScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val p = vm.prefs
+    var v by remember { mutableIntStateOf(0) }
+    val on = remember(v) { p.ghuslOn }
+    val state = remember(v) { p.ghuslState }
+    val bath = remember(v) { p.ghuslBathMin }
+    fun changed() { v++; vm.settingsChanged() }
+
+    Page("পবিত্রতা", "ফরজ গোসল — নামাজ যেন না ছোটে", onBack) {
+        if (!on) {
+            SectionCard {
+                H("নিজে চালু করলে কাজ করবে")
+                Text("ফরজ গোসল বাকি থাকলে একটা বোতাম চাপবেন। অ্যাপ পরের নামাজের জামাত আর ওয়াক্ত দেখে, আপনার গোসলে কত সময় লাগে সেটা হাতে রেখে আগেভাগে মনে করাবে — যতক্ষণ না \"করেছি\" দেন।",
+                    fontSize = 15.sp, color = Ink, lineHeight = 23.sp)
+                Spacer(Modifier.height(6.dp))
+                Sub("গোপনীয়তা: নোটিফিকেশনে \"গোসল\" শব্দ থাকে না, শুধু \"পবিত্রতার কথাটা মনে আছে? 🤍\"। লক স্ক্রিনে লেখাও লুকানো। কিছুই ম্যাকে বা কোথাও যায় না — শুধু এই ফোনে।")
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { p.ghuslOn = true; changed() }, colors = ButtonDefaults.buttonColors(containerColor = Emerald700)) { Text("চালু করুন") }
+            }
+        } else {
+            SectionCard {
+                if (state == null) {
+                    Text("এখন কিছু বাকি নেই", fontSize = 15.sp, color = Muted)
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { p.ghuslSinceMs = System.currentTimeMillis(); changed() }, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Emerald700),
+                    ) { Text("আমার গোসল ফরজ হয়েছে", fontSize = 16.sp) }
+                    Sub("চাপলে পরের নামাজগুলোর আগে সময় হিসাব করে মনে করাবে।")
+                } else {
+                    H("মনে রাখা হচ্ছে 🤍")
+                    val now = Engine.now(ctx)
+                    val today = Engine.today(ctx)
+                    val calls = remember(v) { (Engine.ghuslCalls(ctx, today, state) + Engine.ghuslCalls(ctx, today.plusDays(1), state)).filter { !it.at.isBefore(now) }.sortedBy { it.at } }
+                    if (calls.isEmpty()) {
+                        Text("আজকের বাকি ওয়াক্তে আর ডাকার সময় নেই — যত দ্রুত সম্ভব সেরে নিন, আর নামাজ কাযা হয়ে গেলে আদায় করে নিন।", fontSize = 15.sp, color = Ink, lineHeight = 23.sp)
+                    } else {
+                        val first = calls.first()
+                        Text(
+                            (if (first.jamaat) "${first.prayer.bnOf} জামাত ${Bn.time(first.target.toLocalTime())}" else "${first.prayer.bnOf} ওয়াক্ত শেষ ${Bn.time(first.waqtEnd.toLocalTime())}") +
+                                " — ${Bn.num(state.bathMin)} মিনিট হাতে রেখে ${Bn.time(first.startBy.toLocalTime())}-এর মধ্যে শুরু করুন।",
+                            fontSize = 16.sp, color = Emerald800, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text("যে সময়ে মনে করাবে:", fontSize = 13.sp, color = Muted)
+                        calls.take(6).forEach { c ->
+                            Text(
+                                "• ${Bn.time(c.at.toLocalTime())} — ${c.prayer.bn}: " + when (c.stage) {
+                                    GhuslStage.PREP -> "প্রস্তুতির কথা"
+                                    GhuslStage.NOW -> "এখনই শুরু"
+                                    GhuslStage.LAST -> "ওয়াক্ত শেষের আগে শেষ সুযোগ"
+                                },
+                                fontSize = 14.sp, color = Ink,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = { Engine.ghuslDone(ctx, again = false); changed() }, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Emerald700),
+                    ) { Text("গোসল করেছি ✓", fontSize = 16.sp) }
+                    TextButton(onClick = { Engine.ghuslDone(ctx, again = false); changed() }) { Text("ভুল করে চেপেছিলাম — বাতিল", color = Muted) }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            SectionCard {
+                Text("আমার গোসলে কত সময় লাগে", fontSize = 15.sp, color = Ink)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Ghusl.BATH_CHOICES.forEach { m ->
+                        FilterChip(
+                            selected = bath == m, onClick = { p.ghuslBathMin = m; changed() }, label = { Text("${Bn.num(m)} মি.") },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White),
+                        )
+                    }
+                }
+                Sub("কাপড় বদলানো, পানি গরম করা — সব মিলিয়ে। অ্যাপ এর সাথে আরও ৫ মিনিট যোগ করে, আর জামাত না থাকলে ওয়াক্ত শেষের ১৫ মিনিট আগে নামাজ শুরু ধরে হিসাব করে।")
+                Sub("১৮ ঘণ্টা পরে নিজে থেকেই ডাকা বন্ধ হয় (\"করেছি\" দিতে ভুলে গেলে)।")
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionCard {
+            H("নির্দেশনা")
+            Ghusl.STEPS.forEach { s ->
+                Row(Modifier.padding(vertical = 3.dp)) {
+                    Text("•", color = Gold, fontSize = 15.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(s, fontSize = 15.sp, color = Ink, lineHeight = 23.sp)
+                }
+            }
+            TextButton(onClick = { open("masail:ghusl") }) { Text("গোসলের মাসায়েল — ফরজ, সুন্নত, কখন ফরজ ›", color = Emerald700) }
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionCard {
+            H("দলিল — নবী ﷺ ও সাহাবিরা কী করতেন")
+            Ghusl.PROOFS.forEach { ProofLine(it) }
+        }
+        if (on) {
+            Spacer(Modifier.height(10.dp))
+            TextButton(onClick = { Engine.ghuslDone(ctx, again = false); p.ghuslOn = false; changed() }) { Text("এই ফিচার বন্ধ করুন", color = Muted) }
+        }
+        Spacer(Modifier.height(4.dp))
+        Sub("সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
+    }
+}

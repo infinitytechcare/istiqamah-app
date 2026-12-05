@@ -25,6 +25,9 @@ enum class Prayer(val bn: String) {
     MAGHRIB("মাগরিব"),
     ISHA("ইশা");
 
+    /** সম্বন্ধ পদ: "ফজরের", "ইশার" */
+    val bnOf: String get() = if (this == ISHA) "ইশার" else bn + "ের"
+
     companion object {
         fun fromOrdinal(i: Int): Prayer = entries[i]
     }

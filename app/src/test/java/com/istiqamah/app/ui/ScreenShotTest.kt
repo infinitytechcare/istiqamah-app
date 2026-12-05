@@ -63,6 +63,8 @@ class ScreenShotTest {
     @Test fun durood() = shot("durood") { DhikrScreen(vm, DhikrSet.DUROOD_80, noop) {} }
     @Test fun market() = shot("dhikr-market") { DhikrScreen(vm, DhikrSet.MARKET, noop) {} }
     @Test fun nar() = shot("dhikr-nar") { DhikrScreen(vm, DhikrSet.NAR_7, noop) {} }
+    @Test fun fazail() = shot("fazail") { SurahFazailScreen(vm, noop) {} }
+    @Test fun ghusl() = shot("ghusl") { GhuslScreen(vm, noop) {} }
 
     @Test fun daily() {
         vm.prefs.gasOn = true; vm.prefs.exerciseOn = true

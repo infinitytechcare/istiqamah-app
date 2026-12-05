@@ -167,7 +167,11 @@ enum class NotifKind(val isPrayer: Boolean, val priority: Int) {
     /** গাশতের দিন — আসরের আগে */
     TABLIGH_GASHT(false, 2),
     /** আল্লাহর রাস্তায় বের হওয়ার আগের রাত / সেদিন সকাল */
-    TABLIGH_KHURUJ(false, 2);
+    TABLIGH_KHURUJ(false, 2),
+
+    // ---- v0.22 ----
+    /** (নিজে চালু করলে) পবিত্রতার ডাক — শব্দ নিরপেক্ষ, কখনো সিঙ্ক নয় */
+    GHUSL(false, 1);
 
     val isHomeNudge: Boolean get() = this == HOME_NUDGE_1 || this == HOME_NUDGE_2 || this == HOME_NUDGE_3
 
@@ -257,6 +261,8 @@ data class ExtraReminders(
     val wazifas: List<Wazifa> = emptyList(),
     /** v0.20: দাওয়াত ও তাবলিগ; null = বন্ধ */
     val tabligh: TablighSettings? = null,
+    /** v0.22: ফরজ গোসল বাকি থাকলে; null = নেই */
+    val ghusl: GhuslState? = null,
 )
 
 data class PlannerInput(
@@ -601,6 +607,9 @@ object Planner {
         }
         if (ex.jumuahDurood) {
             Daily.jumuahDuroodAt(date, w.getValue(Prayer.ASR), input.jamaat[date to Prayer.ASR])?.let { out += PlannedNotif(date, null, NotifKind.JUMUAH_DUROOD, it) }
+        }
+        ex.ghusl?.let { g ->
+            Ghusl.plan(date, g, windows, input.jamaat, input.logged).forEach { out += PlannedNotif(date, null, NotifKind.GHUSL, it.at, slot = it.slot) }
         }
         ex.struggleNightAt?.let { out += PlannedNotif(date, null, NotifKind.STRUGGLE_NIGHT, date.atTime(it).atZone(zone)) }
         ex.struggleTriggers.sorted().take(3).forEachIndexed { i, t ->

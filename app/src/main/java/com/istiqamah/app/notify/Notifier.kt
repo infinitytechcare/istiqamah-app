@@ -324,6 +324,7 @@ object Notifier {
         contentIntent: PendingIntent? = null, extraAction: NotificationCompat.Action? = null,
         female: Boolean = false, countdown: Boolean = home, sticky: Boolean = false,
         moreActions: List<NotificationCompat.Action> = emptyList(), quiet: Boolean = false,
+        hideOnLock: Boolean = false,
     ) {
         val openIntent = Intent(ctx, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -359,6 +360,10 @@ object Notifier {
         extraAction?.let { b.addAction(it) }
         moreActions.forEach { b.addAction(it) }
         if (quiet) b.setOnlyAlertOnce(true)
+        // v0.22: লক স্ক্রিনে শুধু "ইস্তিকামাহ — নতুন বার্তা"; খুললে পুরো লেখা
+        if (hideOnLock) b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(NotificationCompat.Builder(ctx, channelId(ctx, channel)).setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("ইস্তিকামাহ").setContentText("একটা মনে করানো").setColor(0xFF105440.toInt()).build())
         if (sticky) b.setOngoing(true).setOnlyAlertOnce(true).setAutoCancel(false)
         if (countdown && endsAtMillis != null) {
             // ওয়াক্ত শেষ হতে কত বাকি — নোটিফিকেশনেই উল্টো গোনা ঘড়ি
@@ -435,7 +440,7 @@ object Notifier {
                 post(ctx, id, CH_AYAH, "আগামীকাল জুমা", sh, body + "\n\nআজ মাগরিব থেকেই সূরা কাহফ শুরু করা যায়। বেশি বেশি দরুদ পড়ুন।", g, null, date)
             }
             NotifKind.JUMUAH_DAY -> single("আজ জুমা — সপ্তাহের সেরা দিন", Amal.JUMUAH, gain = true,
-                intro = "গোসল, পরিষ্কার পোশাক, সূরা কাহফ, বেশি বেশি দরুদ — আর আগে আগে মসজিদে।", route = null, salt = 12)
+                intro = "গোসল, পরিষ্কার পোশাক, সূরা কাহফ, বেশি বেশি দরুদ — আর আগে আগে মসজিদে।", route = "fazail", salt = 12)
             NotifKind.JUMUAH_DAY_LOSS -> {
                 cancelExtra(NotifKind.JUMUAH_DAY)
                 single("জুমা — অবহেলা নয়", Amal.JUMUAH, gain = false, intro = null, route = null, salt = 12,
@@ -524,6 +529,30 @@ object Notifier {
                 val list = w.items.joinToString(" · ") { "${Bn.num(it.count)} ${it.text}" }
                 simple("📿 ${w.title}" + (w.from.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""),
                     "$list\n\nট্যাপ করে গুনে গুনে পড়ুন।", "wazifa:${w.id}")
+            }
+            NotifKind.GHUSL -> {
+                // গোপনীয়তা: শিরোনাম-লেখা কোথাও "গোসল" নেই; লক স্ক্রিনে লেখা লুকানো
+                val prefs = Prefs(ctx)
+                val g = prefs.ghuslState ?: return
+                val call = Engine.ghuslCalls(ctx, date, g).firstOrNull { it.slot == slot } ?: return
+                val pr = call.prayer
+                val title = when (call.stage) {
+                    com.istiqamah.app.core.GhuslStage.PREP -> "পবিত্রতার কথাটা মনে আছে? 🤍"
+                    com.istiqamah.app.core.GhuslStage.NOW -> "এখনই শুরু করার সময় 🤍"
+                    com.istiqamah.app.core.GhuslStage.LAST -> "ওয়াক্ত শেষ হওয়ার আগে 🤍"
+                }
+                val what = if (call.jamaat) "${pr.bnOf} জামাত ${Bn.time(call.target.toLocalTime())}" else "${pr.bnOf} ওয়াক্ত শেষ ${Bn.time(call.waqtEnd.toLocalTime())}"
+                val body = when (call.stage) {
+                    com.istiqamah.app.core.GhuslStage.PREP -> "$what — হাতে ${Bn.num(g.bathMin)} মিনিট রেখে ${Bn.time(call.startBy.toLocalTime())}-এর মধ্যে প্রস্তুতি শুরু করুন।"
+                    com.istiqamah.app.core.GhuslStage.NOW -> "$what — এখন শুরু করলে সময়মতো নামাজ ধরা যাবে।"
+                    com.istiqamah.app.core.GhuslStage.LAST -> "$what… ${pr.bnOf} ওয়াক্ত শেষ ${Bn.time(call.waqtEnd.toLocalTime())} — এখন শুরু না করলে নামাজ কাযা হয়ে যেতে পারে। পানি না থাকলে বা পানিতে ক্ষতির ভয় থাকলে তায়াম্মুম।"
+                }
+                val done = PendingIntent.getBroadcast(
+                    ctx, id * 10 + 1, Intent(ctx, ActionReceiver::class.java).setAction(ActionReceiver.ACTION_GHUSL_DONE),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                post(ctx, id, CH_AYAH, title, body, body, null, null, date, route = "ghusl",
+                    extraAction = NotificationCompat.Action.Builder(0, "হয়ে গেছে ✓", done).build(), hideOnLock = true)
             }
             NotifKind.TABLIGH_MASHWARA, NotifKind.TABLIGH_TALIM_MASJID, NotifKind.TABLIGH_TALIM_HOME,
             NotifKind.TABLIGH_GASHT, NotifKind.TABLIGH_KHURUJ -> {

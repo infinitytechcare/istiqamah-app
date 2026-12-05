@@ -360,6 +360,31 @@ object Engine {
         reschedule(ctx)
     }
 
+    // ---------- v0.22: ফরজ গোসলের ডাক ----------
+
+    /** একটা তারিখের পবিত্রতার ডাকগুলো — নোটিফিকেশন ও পর্দা একই হিসাব দেখে */
+    fun ghuslCalls(ctx: Context, date: LocalDate, g: com.istiqamah.app.core.GhuslState): List<com.istiqamah.app.core.GhuslCall> {
+        val w = windows(ctx, date) ?: return emptyList()
+        val jm = Prayer.entries.mapNotNull { p -> jamaat(ctx, date, p)?.let { (date to p) to it } }.toMap()
+        val logged = LogStore.get(ctx).day(date).statuses.keys.map { date to it }.toSet()
+        return com.istiqamah.app.core.Ghusl.plan(date, g, w, jm, logged)
+    }
+
+    /** "ফরজ হয়েছে" — এখন থেকে হিসাব */
+    fun ghuslStart(ctx: Context) {
+        Prefs(ctx).ghuslSinceMs = System.currentTimeMillis()
+        reschedule(ctx)
+    }
+
+    /** "হয়ে গেছে" — সব ডাক বন্ধ ([again] = false হলে ডাকগুলো পরে পর্দা থেকে আবার বসানো হবে) */
+    fun ghuslDone(ctx: Context, again: Boolean = true) {
+        Prefs(ctx).ghuslSinceMs = 0L
+        val nm = NotificationManagerCompat.from(ctx)
+        val t = today(ctx)
+        for (d in listOf(t.minusDays(1), t, t.plusDays(1))) for (s in 0..8) nm.cancel(PlannedNotif(d, null, NotifKind.GHUSL, now(ctx), slot = s).id)
+        if (again) reschedule(ctx)
+    }
+
     // ---------- v0.5: জামাত ও বিরতি ----------
 
     /** (পুরুষ) এই ওয়াক্তের জামাত — অফিস না মসজিদ */

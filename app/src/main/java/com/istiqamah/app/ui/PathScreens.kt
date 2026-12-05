@@ -101,13 +101,13 @@ internal fun RemoveButton(onClick: () -> Unit) {
 private val Warn = Color(0xFFFBF1E0)
 
 @Composable
-private fun H(t: String) = Text(t, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+internal fun H(t: String) = Text(t, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald800)
 
 @Composable
-private fun Sub(t: String) = Text(t, fontSize = 13.sp, color = Muted, lineHeight = 19.sp)
+internal fun Sub(t: String) = Text(t, fontSize = 13.sp, color = Muted, lineHeight = 19.sp)
 
 @Composable
-private fun ProofLine(p: Dhikr.Proof) {
+internal fun ProofLine(p: Dhikr.Proof) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 4.dp)
             .background(if (p.weak) Warn else Color.Transparent, RoundedCornerShape(10.dp)).padding(if (p.weak) 8.dp else 0.dp),
@@ -118,7 +118,7 @@ private fun ProofLine(p: Dhikr.Proof) {
 }
 
 @Composable
-private fun SwitchLine(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchLine(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 16.sp, color = Ink)
@@ -130,7 +130,7 @@ private fun SwitchLine(title: String, sub: String?, on: Boolean, onChange: (Bool
 }
 
 @Composable
-private fun Page(title: String, subtitle: String?, onBack: () -> Unit, content: @Composable () -> Unit) {
+internal fun Page(title: String, subtitle: String?, onBack: () -> Unit, content: @Composable () -> Unit) {
     BackHandler(onBack = onBack)
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
@@ -193,7 +193,7 @@ fun DhikrScreen(vm: AppVm, start: DhikrSet, open: (String) -> Unit, forPrayer: P
             TasbihCounter(
                 steps = steps,
                 doneTitle = when {
-                    afterPrayer && target != null -> "আলহামদুলিল্লাহ — ${poss(target!!)} ঘরে টিক দেওয়া হলো ✓"
+                    afterPrayer && target != null -> "আলহামদুলিল্লাহ — ${target!!.bnOf} ঘরে টিক দেওয়া হলো ✓"
                     else -> "আলহামদুলিল্লাহ — আজ ${set.bn} পূর্ণ ✓"
                 },
                 alreadyDone = when {
@@ -252,9 +252,6 @@ fun DhikrScreen(vm: AppVm, start: DhikrSet, open: (String) -> Unit, forPrayer: P
         Sub("সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
     }
 }
-
-/** "ফজরের", "ইশার" */
-internal fun poss(p: Prayer) = if (p == Prayer.ISHA) "ইশার" else p.bn + "ের"
 
 /**
  * আজকের পাঁচ ওয়াক্ত × (তাসবিহ, কুরসি, আজিরনি) — প্রতিটা ঘরে সরাসরি টিক।
@@ -873,6 +870,9 @@ fun PathHubScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
                 " · বাজারের দোয়া · দুটি প্রিয় বাক্য",
             "dhikr:AFTER_PRAYER_EASY",
         )
+        val sf = com.istiqamah.app.core.SurahFazail.ALL.count { com.istiqamah.app.core.SurahFazail.key(today, it) in dhikr }
+        Tile("🌙 সূরার ফজিলত", (if (today.dayOfWeek == DayOfWeek.FRIDAY) "আজ জুমা — সূরা কাহফ · " else "") + "বাকারার শেষ দুই আয়াত, কাহফের ১০ আয়াত" + if (sf > 0) " · আজ ${Bn.num(sf)}টি ✓" else "", "fazail")
+        Tile("🤍 পবিত্রতা", if (p.ghuslState != null) "মনে রাখা হচ্ছে — খুলে দেখুন" else "ফরজ গোসল — নামাজ যেন না ছোটে (নিজে চালু করলে)", "ghusl")
         // নাম বা সংখ্যার বিস্তারিত নয় — খুলতে পিন
         Tile("📿 উস্তাদের দেওয়া আমল", p.wazifas.let { w -> if (w.isEmpty()) "নিজের শায়খ/উস্তাদের ওজিফা — কাউন্টারসহ" else w.joinToString(" · ") { it.title + if (com.istiqamah.app.core.Wazifas.doneKey(today, it.id) in dhikr) " ✓" else "" } }, "wazifa")
         Tile("🕌 দাওয়াত ও তাবলিগ", if (p.tabligh.enabled) "আজকের ৫ কাজ, গাশত, মাসে ৩ দিন" else "চালু করলে মাশওয়ারা, তালিম, গাশত আর বের হওয়ার ডাক", "tabligh")

@@ -172,7 +172,33 @@ class Prefs(context: Context) {
             struggleTriggers = if (struggleCount > 0) struggleTriggers else emptySet(),
             wazifas = wazifas,
             tabligh = tabligh.takeIf { it.enabled },
+            ghusl = ghuslState,
         )
+
+    // ---------- v0.22: ফরজ গোসলের ডাক — শুধু এই ফোনে, কখনো সিঙ্ক নয় ----------
+    /** ফিচারটা চালু (পর্দায় বোতাম দেখায়) */
+    var ghuslOn: Boolean
+        get() = sp.getBoolean("gh_on", false)
+        set(v) = sp.edit().putBoolean("gh_on", v).apply()
+
+    /** গোসলে কত মিনিট লাগে */
+    var ghuslBathMin: Int
+        get() = sp.getInt("gh_bath", 30)
+        set(v) = sp.edit().putInt("gh_bath", v).apply()
+
+    /** "ফরজ হয়েছে" চাপার সময় (epoch ms); 0 = নেই */
+    var ghuslSinceMs: Long
+        get() = sp.getLong("gh_since", 0L)
+        set(v) = sp.edit().putLong("gh_since", v).apply()
+
+    /** ১৮ ঘণ্টার বেশি পুরোনো হলে আর ডাকি না (ভুলে "করেছি" না দিলে সারাজীবন ডাকবে না) */
+    val ghuslState: com.istiqamah.app.core.GhuslState?
+        get() {
+            val ms = ghuslSinceMs
+            if (!ghuslOn || ms <= 0L || System.currentTimeMillis() - ms > 18 * 3600_000L) return null
+            val zone = location?.zone ?: java.time.ZoneId.systemDefault()
+            return com.istiqamah.app.core.GhuslState(java.time.Instant.ofEpochMilli(ms).atZone(zone), ghuslBathMin)
+        }
 
     // ---------- v0.3: সুন্নত দিনলিপি ----------
     var routine: Set<NotifKind>
