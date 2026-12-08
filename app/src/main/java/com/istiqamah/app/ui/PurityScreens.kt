@@ -388,3 +388,69 @@ fun GuideScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: () -> Un
         Sub("সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
     }
 }
+
+// ---------------------------------------------------------------------
+// v0.25: তাকবিরে উলা — জামাতের প্রথম তাকবির, টানা ৪০ দিনের ধারা
+// ---------------------------------------------------------------------
+
+@Composable
+fun TakbirScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val p = vm.prefs
+    val today = remember { Engine.today(ctx) }
+    val upTo = remember { Engine.windows(ctx, today)?.let { com.istiqamah.app.core.AfterPrayer.currentPrayer(Engine.now(ctx), it) } }
+    var done by remember { mutableStateOf(p.takbirDone) }
+    var on by remember { mutableStateOf(p.takbirOn) }
+    val tu = com.istiqamah.app.core.TakbirUla
+    val streak = tu.streak(today, upTo, done)
+    val pr = tu.progress(streak)
+
+    Page("তাকবিরে উলা", "জামাতের প্রথম তাকবিরের সাথে — টানা ৪০ দিন", onBack) {
+        SectionCard {
+            Text(
+                if (pr.reached) "আলহামদুলিল্লাহ — ৪০ দিন পূর্ণ! 🤍" else "চলমান ধারা: ${Bn.num(pr.fullDays)} দিন",
+                fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Emerald800,
+            )
+            Text("পরপর ${Bn.num(pr.prayers)} ওয়াক্ত প্রথম তাকবিরে" + if (!pr.reached) " · লক্ষ্য ${Bn.num(tu.TARGET_PRAYERS)} ওয়াক্ত (৪০ দিন × ৫)" else "",
+                fontSize = 14.sp, color = Muted)
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { (pr.prayers.toFloat() / tu.TARGET_PRAYERS).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(10.dp), color = Emerald700, trackColor = Emerald50,
+            )
+            Spacer(Modifier.height(6.dp))
+            Sub(if (pr.reached) "এখানে থামবেন না — এটা এখন অভ্যাস। আল্লাহ কবুল করুন।" else "আর ${Bn.num(pr.left)} ওয়াক্ত। এখন পর্যন্ত মোট ${Bn.num(tu.total(done))} বার প্রথম তাকবির পেয়েছেন (শেষ ৯০ দিনে)।")
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionCard {
+            H("আজ")
+            com.istiqamah.app.core.Prayer.entries.forEach { prayer ->
+                val k = tu.key(today, prayer) in done
+                val future = upTo == null || prayer.ordinal > upTo.ordinal
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                    Text(prayer.bn, fontSize = 16.sp, color = if (future) Muted else Ink, modifier = Modifier.weight(1f))
+                    if (k) Button(onClick = { p.markTakbir(today, prayer, false); done = p.takbirDone }, contentPadding = TightPad,
+                        colors = ButtonDefaults.buttonColors(containerColor = Emerald700)) { Text("প্রথম তাকবির ✓", maxLines = 1, softWrap = false) }
+                    else OutlinedButton(onClick = { p.markTakbir(today, prayer, true); done = p.takbirDone }, enabled = !future, contentPadding = TightPad) {
+                        Text(if (future) "এখনো সময় হয়নি" else "পেয়েছি", color = if (future) Muted else Emerald800, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+            Sub("জামাতে \"পড়েছি\" দিলে নামাজের পরের নোটিফিকেশনেও \"প্রথম তাকবির ✓\" বোতাম আসবে। ধারা হিসাব হয় ওয়াক্ত ধরে — একটা ওয়াক্ত ছুটলে আবার শুরু।")
+            SwitchLine("নোটিফিকেশনে টিকের বোতাম", "জামাতে পড়ার পর জিজ্ঞেস করবে", on) { on = it; p.takbirOn = it }
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionCard {
+            H("ফজিলত")
+            tu.PROOFS.forEach { ProofLine(it) }
+            Sub(tu.WEAK_NOTE)
+        }
+        Spacer(Modifier.height(10.dp))
+        SectionCard {
+            H("কীভাবে প্রথম তাকবির ধরবেন")
+            tu.TIPS.forEach { Text("• $it", fontSize = 15.sp, color = Ink, lineHeight = 23.sp, modifier = Modifier.padding(vertical = 2.dp)) }
+            TextButton(onClick = { open("jamaat") }) { Text("জামাতের সময় ও আগাম ডাক ঠিক করুন ›", color = Emerald700) }
+        }
+        Sub("সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
+    }
+}

@@ -79,7 +79,11 @@ class ActionReceiver : BroadcastReceiver() {
         const val ACTION_DHIKR_TICK = "com.istiqamah.app.DHIKR_TICK"
         /** v0.22: পবিত্রতার ডাক থেকে "হয়ে গেছে" */
         const val ACTION_GHUSL_DONE = "com.istiqamah.app.GHUSL_DONE"
+        /** v0.25: ওষুধ "খেয়েছি" */
+        const val ACTION_MED_TAKEN = "com.istiqamah.app.MED_TAKEN"
         const val EXTRA_ITEM = "item"
+        /** v0.25: [EXTRA_ITEM]-এ এটা থাকলে — জামাতের প্রথম তাকবির */
+        const val ITEM_TAKBIR = "TAKBIR"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -87,6 +91,15 @@ class ActionReceiver : BroadcastReceiver() {
         if (intent.action == ACTION_FAST_DONE) {
             val d = runCatching { LocalDate.parse(intent.getStringExtra(Engine.EXTRA_DATE)) }.getOrNull() ?: Engine.today(ctx)
             work { Engine.logFast(ctx, d, com.istiqamah.app.core.FastStatus.FASTED) }
+            return
+        }
+        if (intent.action == ACTION_MED_TAKEN) {
+            val d = intent.getStringExtra(Engine.EXTRA_DATE)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: return
+            val slot = intent.getIntExtra(Engine.EXTRA_SLOT, 0)
+            val p = com.istiqamah.app.data.Prefs(ctx)
+            p.medsTaken = p.medsTaken + com.istiqamah.app.core.Medicine.takenKey(d, slot)
+            androidx.core.app.NotificationManagerCompat.from(ctx).cancel(
+                com.istiqamah.app.core.PlannedNotif(d, null, com.istiqamah.app.core.NotifKind.MEDICINE, Engine.now(ctx), slot = slot).id)
             return
         }
         if (intent.action == ACTION_GHUSL_DONE) {
@@ -113,6 +126,11 @@ class ActionReceiver : BroadcastReceiver() {
             }
             ACTION_WUDU -> work { Engine.wuduGoing(ctx, date, prayer) }
             ACTION_DHIKR_TICK -> {
+                if (intent.getStringExtra(EXTRA_ITEM) == ITEM_TAKBIR) {
+                    com.istiqamah.app.data.Prefs(ctx).markTakbir(date, prayer, true)
+                    Notifier.afterPrayerDhikr(ctx, date, prayer, quiet = true)
+                    return
+                }
                 val item = runCatching { com.istiqamah.app.core.AfterPrayerItem.valueOf(intent.getStringExtra(EXTRA_ITEM) ?: "") }.getOrNull() ?: return
                 com.istiqamah.app.data.Prefs(ctx).toggleDhikr(com.istiqamah.app.core.AfterPrayer.key(date, prayer, item), true)
                 Notifier.afterPrayerDhikr(ctx, date, prayer, quiet = true)

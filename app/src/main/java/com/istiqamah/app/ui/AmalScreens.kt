@@ -303,7 +303,12 @@ fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit, onWazifa: (() -> U
             }
             itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
                 val c = counts[item.id] ?: 0
-                AzkarCard(item, c) {
+                AzkarCard(item, c, onFull = {
+                    // v0.25: হাতে গুনে পড়া হয়ে গেলে এক ট্যাপে পুরো
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (vm.azkarTap(item, full = true)) finished = true
+                    if (index + 1 < items.size) scope.launch { listState.animateScrollToItem(index + 1) }
+                }) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     val setDone = vm.azkarTap(item)
                     if (c + 1 >= item.count) {
@@ -349,7 +354,7 @@ fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit, onWazifa: (() -> U
 }
 
 @Composable
-private fun AzkarCard(item: AzkarItem, count: Int, onTap: () -> Unit) {
+private fun AzkarCard(item: AzkarItem, count: Int, onFull: () -> Unit = {}, onTap: () -> Unit) {
     val done = count >= item.count
     var showMeaning by remember { mutableStateOf(false) }
     Column(
@@ -395,7 +400,10 @@ private fun AzkarCard(item: AzkarItem, count: Int, onTap: () -> Unit) {
                 Text("${item.refBn} · ${item.grading}", Modifier.weight(1f), fontSize = 11.sp, color = Muted)
                 TextButton(onClick = { showMeaning = !showMeaning }) { Text(if (showMeaning) "অর্থ লুকান" else "অর্থ দেখুন") }
             }
-            Text("কার্ডে ট্যাপ করে গুনুন", fontSize = 11.sp, color = Muted)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("কার্ডে ট্যাপ করে গুনুন", fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f))
+                if (item.count > 1) TextButton(onClick = onFull) { Text("পড়েছি ✓", color = Emerald700, maxLines = 1, softWrap = false) }
+            }
         }
     }
 }

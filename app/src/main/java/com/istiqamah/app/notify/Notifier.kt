@@ -181,7 +181,10 @@ object Notifier {
                     else -> "$name-এর সময় হয়েছে"
                 }
                 shortText = go ?: if (home) micro else sh
-                bigText = listOfNotNull(go?.let { "👉 $it" } ?: if (home) "👉 $micro" else null, body, pledgeLine, qazaLine(ctx, date, prayer)).joinToString("\n\n")
+                // v0.25: সফরে কসর, আর নবী ﷺ-এর সুন্নত কিরাত
+                val qasr = if (prefs.travelOn && prayer in setOf(Prayer.DHUHR, Prayer.ASR, Prayer.ISHA)) "🧳 সফরে আছেন — ফরজ দুই রাকাত (কসর)।" else null
+                bigText = listOfNotNull(go?.let { "👉 $it" } ?: if (home) "👉 $micro" else null, qasr, body, pledgeLine, qazaLine(ctx, date, prayer),
+                    com.istiqamah.app.core.SunnahQiraah.line(prayer, date)).joinToString("\n\n")
                 opened = g
             }
             NotifKind.JAMAAT_MISSED -> {
@@ -530,6 +533,53 @@ object Notifier {
                 simple("📿 ${w.title}" + (w.from.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""),
                     "$list\n\nট্যাপ করে গুনে গুনে পড়ুন।", "wazifa:${w.id}")
             }
+            NotifKind.MEDICINE -> {
+                // গোপনীয়তা: শুধু এই ফোনে; নাম দেখানো বন্ধ করা যায়; লক স্ক্রিনে লুকানো
+                val prefs = Prefs(ctx)
+                if (!prefs.medsOn) return
+                val doses = com.istiqamah.app.core.Medicine.at(prefs.meds, date, slot)
+                if (doses.isEmpty() || com.istiqamah.app.core.Medicine.takenKey(date, slot) in prefs.medsTaken) return
+                val bela = com.istiqamah.app.core.Medicine.bela(doses.first().time)
+                val title = (if (bela == "সন্ধ্যা") "সন্ধ্যার" else bela + "ের") + " ওষুধের সময় 💊"
+                val list = doses.joinToString("\n") { d -> "• ${d.name}" + (if (d.amount.isNotBlank()) " — ${d.amount}" else "") + (if (d.food.bn.isNotBlank()) " (${d.food.bn})" else "") }
+                val short = if (prefs.medsShowNames) doses.joinToString(", ") { it.name } else "${Bn.num(doses.size)}টা ওষুধ — খোলার পর দেখুন"
+                val body = (if (prefs.medsShowNames) list else short) + "\n\nবিসমিল্লাহ বলে খান, আর আরোগ্যের দোয়া: আযহিবিল বা'স, রাব্বান নাস… (বুখারি ৫৭৪৩)"
+                val taken = PendingIntent.getBroadcast(
+                    ctx, id * 10 + 1, Intent(ctx, ActionReceiver::class.java).setAction(ActionReceiver.ACTION_MED_TAKEN)
+                        .putExtra(Engine.EXTRA_DATE, date.toString()).putExtra(Engine.EXTRA_SLOT, slot),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                post(ctx, id, CH_AYAH, title, short, body, null, null, date, route = "meds",
+                    extraAction = NotificationCompat.Action.Builder(0, "খেয়েছি ✓", taken).build(), hideOnLock = true)
+            }
+            NotifKind.AKHIRAH_WEEKLY -> {
+                if (slot == 1) {
+                    val d = com.istiqamah.app.core.RajabDua.DUA
+                    post(ctx, id, CH_SUNNAH, "রজব এসেছে — রমজানের প্রস্তুতি 🌙", d.bn,
+                        "${d.arabic}\n\n${d.bn}\n\nঅর্থ: ${d.meaning}\n— ${d.ref}\n\nএখন থেকেই কাযা রোজা, কুরআন খতমের পরিকল্পনা আর গুনাহ ছাড়ার নিয়ত শুরু হোক।",
+                        null, null, date, route = "heart")
+                } else {
+                    val r = com.istiqamah.app.core.AkhirahReminder.forWeek(date)
+                    post(ctx, id, CH_SUNNAH, "দুনিয়া ক্ষণস্থায়ী, আখিরাত চিরস্থায়ী 🤍", r.text,
+                        "${r.text}\n— ${r.ref}\n\nএই সপ্তাহে একবার কাছের কবরস্থানে গিয়ে সালাম দিন, দোয়া করুন — কবর আখিরাতের কথা মনে করিয়ে দেয় (মুসলিম ৯৭৭)।",
+                        null, null, date, route = "heart")
+                }
+            }
+            NotifKind.FORBIDDEN -> {
+                val prefs = Prefs(ctx)
+                val w = Engine.windows(ctx, date) ?: return
+                val (from, to) = Planner.forbiddenSpan(slot, w, prefs.ishraqMin, prefs.forbiddenMin)
+                val mins = java.time.Duration.between(from, to).toMinutes()
+                val what = when (slot) { 0 -> "সূর্যোদয়"; 1 -> "ঠিক দুপুর (যাওয়াল)"; else -> "সূর্যাস্তের সময়" }
+                val title = "এখন নিষিদ্ধ সময় — $what ⏳"
+                val short = "${Bn.time(to.toLocalTime())} পর্যন্ত (প্রায় ${Bn.num(mins.toInt())} মিনিট) নামাজ পড়বেন না — কুরআন তিলাওয়াত, যিকির, দোয়া করা যায়।"
+                val body = short + "\n\n" + when (slot) {
+                    0 -> "সূর্য উঠে একটু উঁচু হওয়া পর্যন্ত নফল নামাজ নিষেধ। ${Bn.time(to.toLocalTime())}-এর পর ইশরাক পড়ে নিন।"
+                    1 -> "সূর্য ঠিক মাথার ওপর থেকে হেলে পড়া পর্যন্ত — তারপর যোহরের ওয়াক্ত।"
+                    else -> "সূর্য হলুদ হয়ে ডোবা পর্যন্ত — আজকের আসর না পড়ে থাকলে এখনই পড়ে নিন, নফল নয়।"
+                } + "\n\nতিন সময়ে নবী ﷺ নামাজ পড়তে ও মৃতদের দাফন করতে নিষেধ করতেন: সূর্য ওঠার সময় যতক্ষণ না উঁচু হয়, ঠিক দুপুরে যতক্ষণ না হেলে পড়ে, আর ডোবার সময় যতক্ষণ না ডুবে যায় — সহিহ মুসলিম ৮৩১।"
+                post(ctx, id, CH_SUNNAH, title, short, body, null, null, date, route = "forbidden", quiet = true)
+            }
             NotifKind.GHUSL -> {
                 // গোপনীয়তা: শিরোনাম-লেখা কোথাও "গোসল" নেই; লক স্ক্রিনে লেখা লুকানো
                 val prefs = Prefs(ctx)
@@ -664,7 +714,10 @@ object Notifier {
      */
     fun afterPrayerDhikr(ctx: Context, date: LocalDate, prayer: Prayer, quiet: Boolean = false, onlyIfShown: Boolean = false) {
         val prefs = Prefs(ctx)
-        if (!canPost(ctx) || !prefs.dhikrAfterPrayer) return
+        // v0.25: জামাতে পড়লে "প্রথম তাকবির পেয়েছি" টিক — তাসবিহের ডাক বন্ধ থাকলেও
+        val tuPending = prefs.takbirOn && LogStore.get(ctx).day(date).status(prayer) == PrayerStatus.JAMAAH &&
+            com.istiqamah.app.core.TakbirUla.key(date, prayer) !in prefs.takbirDone
+        if (!canPost(ctx) || (!prefs.dhikrAfterPrayer && !tuPending)) return
         val id = PlannedNotif(date, prayer, NotifKind.AFTER_PRAYER_DHIKR, Engine.now(ctx)).id
         if (onlyIfShown) {
             val shown = runCatching {
@@ -672,13 +725,14 @@ object Notifier {
             }.getOrDefault(false)
             if (!shown) return
         }
-        val left = AfterPrayer.remaining(date, prayer, prefs.dhikrDone, prefs.dhikrNar)
-        if (left.isEmpty()) { NotificationManagerCompat.from(ctx).cancel(id); return }
+        val left = if (prefs.dhikrAfterPrayer) AfterPrayer.remaining(date, prayer, prefs.dhikrDone, prefs.dhikrNar) else emptyList()
+        if (left.isEmpty() && !tuPending) { NotificationManagerCompat.from(ctx).cancel(id); return }
         createChannels(ctx)
         val nar = AfterPrayerItem.NAR in left
-        val title = if (nar) "কথা বলার আগে — ৭ বার আজিরনি মিনান নার 🤍" else "নামাজের পর দুই মিনিট 🤍 · ${prayer.bn}"
-        val short = left.joinToString(" · ") { it.bn }
+        val title = if (nar) "কথা বলার আগে — ৭ বার আজিরনি মিনান নার 🤍" else if (left.isEmpty()) "জামাতে পড়েছেন — আলহামদুলিল্লাহ 🤍" else "নামাজের পর দুই মিনিট 🤍 · ${prayer.bn}"
+        val short = (listOfNotNull(if (tuPending) "প্রথম তাকবির পেয়েছেন?" else null) + left.map { it.bn }).joinToString(" · ")
         val body = listOfNotNull(
+            if (tuPending) "প্রথম তাকবিরের সাথে পেয়ে থাকলে টিক দিন — টানা ৪০ দিন ধরে রাখলে দুটি মুক্তির কথা এসেছে: জাহান্নাম থেকে আর মুনাফিকি থেকে (তিরমিযি ২৪১; সনদে মতভেদ আছে)।" else null,
             if (nar) "আল্লাহুম্মা আজিরনি মিনান নার (৭ বার) — ফজর ও মাগরিবের পর কারো সাথে কথা বলার আগে (আবু দাউদ ৫০৭৯; সনদে মতভেদ আছে)।" else null,
             if (AfterPrayerItem.TASBIH in left) "১০ বার সুবহানাল্লাহ, ১০ বার আলহামদুলিল্লাহ, ১০ বার আল্লাহু আকবার — জিহ্বায় দেড়শ, মিজানে দেড় হাজার (আবু দাউদ ৫০৬৫, তিরমিযি ৩৪১০)।" else null,
             if (AfterPrayerItem.KURSI in left) "আয়াতুল কুরসি — প্রতি ফরজ নামাজের পর পড়লে মৃত্যু ছাড়া জান্নাতের কোনো বাধা নেই (নাসায়ি আল-কুবরা, সহিহ)।" else null,
@@ -697,10 +751,20 @@ object Notifier {
                 AfterPrayerItem.NAR -> "আজিরনি ৭ ✓"
             }
             NotificationCompat.Action.Builder(0, label, pi).build()
-        }
+        }.let { l ->
+            if (!tuPending) l else {
+                val i = Intent(ctx, ActionReceiver::class.java)
+                    .setAction(ActionReceiver.ACTION_DHIKR_TICK)
+                    .putExtra(Engine.EXTRA_DATE, date.toString())
+                    .putExtra(Engine.EXTRA_PRAYER, prayer.ordinal)
+                    .putExtra(ActionReceiver.EXTRA_ITEM, ActionReceiver.ITEM_TAKBIR)
+                val pi = PendingIntent.getBroadcast(ctx, id * 10 + 7, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                listOf(NotificationCompat.Action.Builder(0, "প্রথম তাকবির ✓", pi).build()) + l
+            }
+        }.take(3)
         post(
             ctx, id, CH_SUNNAH, title, short, body, null, null, date,
-            route = "dhikr:AFTER_PRAYER_EASY@${prayer.name}", moreActions = actions, quiet = quiet,
+            route = if (left.isEmpty()) "takbir" else "dhikr:AFTER_PRAYER_EASY@${prayer.name}", moreActions = actions, quiet = quiet,
         )
     }
 
@@ -710,17 +774,19 @@ object Notifier {
         val today = Engine.today(ctx)
         val (tag, title, tip, route) = when (kind) {
             NotifKind.BREAKFAST -> Quad("sunnah_breakfast", "সকালের খাবারের সময়",
-                "বিসমিল্লাহ বলে ডান হাতে খান, পেট ভরে নয় — শেষে আলহামদুলিল্লাহ।", null)
+                "বিসমিল্লাহ বলে ডান হাতে খান, পেট ভরে নয় — শেষে আলহামদুলিল্লাহ। নবী ﷺ বলতেন: পেটের এক-তৃতীয়াংশ খাবার, এক-তৃতীয়াংশ পানি, এক-তৃতীয়াংশ শ্বাসের জন্য (তিরমিযি ২৩৮০)।", null)
             NotifKind.QAILULA -> Quad("sunnah_qailula", "কাইলুলা — দুপুরের সুন্নত বিশ্রাম",
-                "২০–৩০ মিনিট চোখ বন্ধ করে বিশ্রাম নিন — রাতে ইবাদত আর ফজরে ওঠা সহজ হয়।", null)
+                "২০–৩০ মিনিট চোখ বন্ধ করে বিশ্রাম নিন — রাতে ইবাদত আর ফজরে ওঠা সহজ হয়। সাহাবিরা দুপুরে কাইলুলা করতেন (বুখারি ৯৩৯)।", null)
             NotifKind.DINNER -> Quad("sunnah_dinner", "রাতের খাবারের সময়",
                 "ইশার আগে খেয়ে নিন — তাড়াতাড়ি ঘুমানো সহজ হবে। বিসমিল্লাহ, ডান হাত, পরিমিত।", null)
             NotifKind.SLEEP_PREP -> Quad("sunnah_sleep", "ঘুমের প্রস্তুতি — সুন্নত মেনে",
-                "ওযু, ডান কাতে শোয়া, আয়াতুল কুরসি (সারা রাত পাহারা — বুখারি ২৩১১), তারপর ৩৩ সুবহানাল্লাহ, ৩৩ আলহামদুলিল্লাহ, ৩৪ আল্লাহু আকবার — ট্যাপ করে গুনে গুনে।", "dhikr:SLEEP")
+                "নবী ﷺ ইশার আগে ঘুমানো আর ইশার পর গল্পগুজব অপছন্দ করতেন (বুখারি ৫৬৮)। ওযু, ডান কাতে শোয়া, আয়াতুল কুরসি (সারা রাত পাহারা — বুখারি ২৩১১), তারপর ৩৩ সুবহানাল্লাহ, ৩৩ আলহামদুলিল্লাহ, ৩৪ আল্লাহু আকবার — ট্যাপ করে গুনে গুনে।", "dhikr:SLEEP")
             NotifKind.DUHA -> Quad("sunnah_duha", "ইশরাক/দোহার সময়",
-                "সূর্য উঠে গেছে — দুই রাকাত নফল পড়ে নিন।", null)
+                "নবী ﷺ ফজরের পর সূর্য ভালোভাবে ওঠা পর্যন্ত নিজের জায়গায় বসে থাকতেন (মুসলিম ৬৭০)। নিষিদ্ধ সময় শেষ — দুই রাকাত নফল পড়ে নিন। (সূর্যোদয়ের ১৫ মিনিট পরেও জায়েজ; ২৩ মিনিট পরে পড়া উত্তম।) ফজর জামাতে পড়ে সূর্যোদয় পর্যন্ত যিকিরে বসে থেকে দুই রাকাত পড়লে পূর্ণ হজ-উমরার সওয়াবের কথা এসেছে (তিরমিযি ৫৮৬ — আলবানি হাসান, কেউ দুর্বল বলেছেন)।", null)
+            NotifKind.AWWABIN -> Quad("sunnah_awwabin", "আওয়াবিন — মাগরিবের পরের নফল",
+                "মাগরিবের সুন্নতের পর ইশার আগে কয়েক রাকাত নফল (প্রচলিত ৬ রাকাত)। মাগরিব থেকে ইশা পর্যন্ত নফল পড়া সাহাবিদের আমল — হুযাইফা (রা.) নবী ﷺ-এর সাথে মাগরিব পড়ে ইশা পর্যন্ত নামাজে ছিলেন (তিরমিযি ৩৭৮১, হাসান)। ৬ রাকাতে ১২ বছরের ইবাদতের সওয়াবের হাদিসটি দুর্বল (তিরমিযি ৪৩৫)। আর সহিহ হাদিসে \"সালাতুল আওয়াবিন\" নাম এসেছে দোহার নামাজের জন্য (মুসলিম ৭৪৮)।", null)
             NotifKind.TAHAJJUD -> Quad("sunnah_tahajjud", "তাহাজ্জুদের সময় — রাতের শেষ তৃতীয়াংশ",
-                "ওযু করে দুই রাকাত হলেও পড়ুন, তারপর যা চাওয়ার চেয়ে নিন।", null)
+                "ওযু করে দুই রাকাত হলেও পড়ুন, তারপর যা চাওয়ার চেয়ে নিন। প্রতি রাতের শেষ তৃতীয়াংশে আল্লাহ বলেন: কে আমাকে ডাকবে, আমি সাড়া দেব (বুখারি ১১৪৫)।", null)
             else -> return
         }
         val items = ContentRepo.forUser(ctx)

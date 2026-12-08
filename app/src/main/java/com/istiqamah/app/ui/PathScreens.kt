@@ -43,6 +43,13 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -871,7 +878,13 @@ fun PathHubScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
             "dhikr:AFTER_PRAYER_EASY",
         )
         val sf = com.istiqamah.app.core.SurahFazail.ALL.count { com.istiqamah.app.core.SurahFazail.key(today, it) in dhikr }
+        val tuStreak = com.istiqamah.app.core.TakbirUla.streak(today, Engine.windows(ctx, today)?.let { AfterPrayer.currentPrayer(Engine.now(ctx), it) }, p.takbirDone)
+        Tile("🕌 তাকবিরে উলা — ৪০ দিন", if (tuStreak == 0) "জামাতের প্রথম তাকবির — দুটি মুক্তির ফজিলত" else "চলমান ধারা ${Bn.num(tuStreak / 5)} দিন · ${Bn.num(tuStreak)}/২০০ ওয়াক্ত", "takbir")
         Tile("🌙 সূরার ফজিলত", (if (today.dayOfWeek == DayOfWeek.FRIDAY) "আজ জুমা — সূরা কাহফ · " else "") + "বাকারার শেষ দুই আয়াত, কাহফের ১০ আয়াত" + if (sf > 0) " · আজ ${Bn.num(sf)}টি ✓" else "", "fazail")
+        Tile("🫀 অন্তরের যত্ন", "মরিচা পরিষ্কারের দৈনিক তালিকা · আখিরাতের স্মরণ · কবর জিয়ারত · খাঁটি নিয়ত", "heart")
+        Tile("🧳 সফর", if (p.travelOn) "সফরে আছেন — কসর চালু" else "কসরের নিয়ম, সফরের দোয়া, সুন্নত আমল", "travel")
+        Tile("💊 ওষুধের মনে করানো", if (p.medsOn) "চালু · ${Bn.num(p.meds.size)}টা ওষুধ" else "সকাল-দুপুর-সন্ধ্যা-রাত — নিজে চালু করলে", "meds")
+        Tile("⏳ নিষিদ্ধ সময় ও ইশরাক", "সূর্যোদয়, দুপুর, সূর্যাস্ত — নামাজ নয়, তিলাওয়াত চলে", "forbidden")
         Tile("🧭 জীবনের পথনির্দেশ", "বেকারত্ব, ঋণ, সংসার, দুশ্চিন্তা, শোক… — কুরআন-হাদিস থেকে করণীয়", "guide")
         Tile("😊 মুসলমানের হাসি", "আজ: " + com.istiqamah.app.core.Joy.forDay(today).title, "joy")
         Tile("🤍 পবিত্রতা", if (p.ghuslState != null) "মনে রাখা হচ্ছে — খুলে দেখুন" else "ফরজ গোসল — নামাজ যেন না ছোটে (নিজে চালু করলে)", "ghusl")
@@ -903,15 +916,21 @@ internal fun TasbihCounter(
     var count by remember { mutableIntStateOf(startCount.coerceAtLeast(0)) }
     var done by remember { mutableStateOf(alreadyDone) }
     if (steps.isEmpty()) return
+    // v0.25: প্রতি ট্যাপে স্টোরেজে না লিখে — থামার ৪০০ মি.সে. পরে একবার, আর পাতা ছাড়লে শেষবার
+    val saveProgress by rememberUpdatedState(onProgress)
+    LaunchedEffect(step, count) { kotlinx.coroutines.delay(400); saveProgress(step, count) }
+    val latest by rememberUpdatedState(step to count)
+    DisposableEffect(Unit) { onDispose { saveProgress(latest.first, latest.second) } }
     fun add(n: Int) {
+        if (done) return
         val cur = steps[step]
         count = minOf(cur.count, count + n)
         if (count >= cur.count) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            if (step < steps.lastIndex) { step++; count = 0 } else { done = true; onDone() }
+            if (step < steps.lastIndex) { step++; count = 0 } else { done = true; saveProgress(step, count); onDone() }
         }
-        onProgress(step, count)
     }
+    val addNow by rememberUpdatedState<(Int) -> Unit>({ n -> add(n) })
     SectionCard {
         if (done) {
             Text(doneTitle, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald700)
@@ -930,7 +949,17 @@ internal fun TasbihCounter(
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Box(
-                    Modifier.size(170.dp).background(Emerald700, CircleShape).clickable { add(1) },
+                    // v0.25: আঙুল ছোঁয়ানোর মুহূর্তেই গোনা — একাধিক আঙুলে দ্রুত চাপলেও কোনোটা বাদ পড়ে না
+                    Modifier.size(170.dp).background(Emerald700, CircleShape)
+                        .semantics { role = androidx.compose.ui.semantics.Role.Button; onClick { addNow(1); true } }
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val ev = awaitPointerEvent()
+                                    ev.changes.forEach { c -> if (c.changedToDown()) { c.consume(); addNow(1) } }
+                                }
+                            }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -946,6 +975,13 @@ internal fun TasbihCounter(
                 TextButton(onClick = { count = 0; onProgress(step, 0) }, contentPadding = TightPad) { Text("শূন্য থেকে", color = Muted, fontSize = 16.sp) }
             }
             if (cur.count >= 50) Text("হাতের তাসবিহে গুনলে প্রতি ১০-এ \"+১০\" চাপুন", fontSize = 12.sp, color = Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            // v0.25: হাতে বা তাসবিহ দানায় পুরোটা গুনে ফেললে — এক ট্যাপে টিক (যত বেশিই পড়ুন)
+            if (cur.count > 1 || steps.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                OutlinedButton(onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    step = steps.lastIndex; count = steps.last().count; onProgress(step, count); done = true; onDone()
+                }, contentPadding = TightPad) { Text("হাতে গুনে পড়েছি ✓", color = Emerald800, maxLines = 1, softWrap = false) }
+            }
         }
     }
 }

@@ -319,9 +319,9 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun azkarCompletion(set: AzkarSet): Float = Azkar.completion(azkarItems(set), azkarCounts)
 
     /** একবার ট্যাপ = এক গণনা; লক্ষ্যে পৌঁছালে আর বাড়ে না। সেট শেষ হলে true। */
-    fun azkarTap(item: AzkarItem, reset: Boolean = false): Boolean {
+    fun azkarTap(item: AzkarItem, reset: Boolean = false, full: Boolean = false): Boolean {
         val cur = azkarCounts[item.id] ?: 0
-        val next = if (reset) 0 else minOf(cur + 1, item.count)
+        val next = if (reset) 0 else if (full) item.count else minOf(cur + 1, item.count)
         if (next == cur && !reset) return false
         azkarCounts = azkarCounts + (item.id to next)
         val date = todayState?.today ?: Engine.today(ctx)

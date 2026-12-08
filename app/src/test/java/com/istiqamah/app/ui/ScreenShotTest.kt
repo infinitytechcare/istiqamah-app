@@ -66,6 +66,11 @@ class ScreenShotTest {
     @Test fun fazail() = shot("fazail") { SurahFazailScreen(vm, noop) {} }
     @Test fun ghusl() = shot("ghusl") { GhuslScreen(vm, noop) {} }
     @Test fun joy() = shot("joy") { JoyScreen(vm, noop) {} }
+    @Test fun takbir() = shot("takbir") { TakbirScreen(vm, noop) {} }
+    @Test fun forbidden() = shot("forbidden") { ForbiddenScreen(vm, noop) {} }
+    @Test fun travel() = shot("travel") { TravelScreen(vm, noop) {} }
+    @Test fun meds() = shot("meds") { MedicineScreen(vm, noop) {} }
+    @Test fun heart() = shot("heart") { HeartScreen(vm, noop) {} }
     @Test fun guideList() = shot("guide") { GuideListScreen(vm, noop) {} }
     @Test fun guideJobless() = shot("guide-jobless") { GuideScreen(vm, "jobless", noop) {} }
 

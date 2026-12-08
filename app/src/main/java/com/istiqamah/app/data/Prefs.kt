@@ -173,7 +173,77 @@ class Prefs(context: Context) {
             wazifas = wazifas,
             tabligh = tabligh.takeIf { it.enabled },
             ghusl = ghuslState,
+            ishraqMin = ishraqMin,
+            forbiddenMin = if (forbiddenOn) forbiddenMin else 0,
+            meds = if (medsOn) meds else emptyList(),
+            akhirahWeekly = akhirahWeekly,
+            rajabDua = rajabDua,
         )
+
+    // ---------- v0.25: ওষুধ — শুধু এই ফোনে, কখনো সিঙ্ক নয় ----------
+    var medsOn: Boolean
+        get() = sp.getBoolean("meds_on", false)
+        set(v) = sp.edit().putBoolean("meds_on", v).apply()
+    var meds: List<com.istiqamah.app.core.MedDose>
+        get() = com.istiqamah.app.core.Medicine.decode(sp.getString("meds", null))
+        set(v) = sp.edit().putString("meds", com.istiqamah.app.core.Medicine.encode(v)).apply()
+    /** নোটিফিকেশনে ওষুধের নাম দেখাবে (বন্ধ = শুধু "ওষুধের সময়") */
+    var medsShowNames: Boolean
+        get() = sp.getBoolean("meds_names", true)
+        set(v) = sp.edit().putBoolean("meds_names", v).apply()
+    var medsTaken: Set<String>
+        get() = sp.getStringSet("meds_taken", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("meds_taken", v.sortedDescending().take(120).toSet()).apply()
+
+    // ---------- v0.25: সফর ----------
+    var travelOn: Boolean
+        get() = sp.getBoolean("travel_on", false)
+        set(v) = sp.edit().putBoolean("travel_on", v).apply()
+    var travelSinceMs: Long
+        get() = sp.getLong("travel_since", 0L)
+        set(v) = sp.edit().putLong("travel_since", v).apply()
+
+    // ---------- v0.25: আখিরাত, রজব, অন্তরের যত্ন ----------
+    var akhirahWeekly: Boolean
+        get() = sp.getBoolean("akhirah_weekly", true)
+        set(v) = sp.edit().putBoolean("akhirah_weekly", v).apply()
+    var rajabDua: Boolean
+        get() = sp.getBoolean("rajab_dua", true)
+        set(v) = sp.edit().putBoolean("rajab_dua", v).apply()
+    var heartDone: Set<String>
+        get() = sp.getStringSet("heart_done", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("heart_done", v.sortedDescending().take(300).toSet()).apply()
+
+    // ---------- v0.25: ইশরাক ও নিষিদ্ধ সময় ----------
+    /** সূর্যোদয়ের কত মিনিট পরে ইশরাক (১৫–২৩; উত্তম ২৩) */
+    var ishraqMin: Int
+        get() = sp.getInt("ishraq_min", 23)
+        set(v) = sp.edit().putInt("ishraq_min", v).apply()
+
+    var forbiddenOn: Boolean
+        get() = sp.getBoolean("forbidden_on", true)
+        set(v) = sp.edit().putBoolean("forbidden_on", v).apply()
+
+    /** যাওয়াল ও সূর্যাস্তের আগে কত মিনিট নিষিদ্ধ ধরা হবে */
+    var forbiddenMin: Int
+        get() = sp.getInt("forbidden_min", 15)
+        set(v) = sp.edit().putInt("forbidden_min", v).apply()
+
+    // ---------- v0.25: তাকবিরে উলা ----------
+    /** জামাতে পড়ার পর "প্রথম তাকবির পেয়েছি" টিক চাওয়া (পুরুষে শুরুতে চালু) */
+    var takbirOn: Boolean
+        get() = sp.getBoolean("tu_on", gender == Gender.MALE)
+        set(v) = sp.edit().putBoolean("tu_on", v).apply()
+
+    /** "তারিখ|ওয়াক্ত" — শেষ ৪৫০টা (৯০ দিন) */
+    var takbirDone: Set<String>
+        get() = sp.getStringSet("tu_done", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("tu_done", v.sortedDescending().take(450).toSet()).apply()
+
+    fun markTakbir(d: LocalDate, p: Prayer, on: Boolean) {
+        val k = com.istiqamah.app.core.TakbirUla.key(d, p)
+        takbirDone = if (on) takbirDone + k else takbirDone - k
+    }
 
     // ---------- v0.22: ফরজ গোসলের ডাক — শুধু এই ফোনে, কখনো সিঙ্ক নয় ----------
     /** ফিচারটা চালু (পর্দায় বোতাম দেখায়) */

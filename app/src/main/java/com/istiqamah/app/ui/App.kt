@@ -107,6 +107,11 @@ fun App(
         r == "fazail" -> SurahFazailScreen(vm, open, back)
         r == "ghusl" -> GhuslScreen(vm, open, back)
         r == "joy" -> JoyScreen(vm, open, back)
+        r == "forbidden" -> ForbiddenScreen(vm, open, back)
+        r == "travel" -> TravelScreen(vm, open, back)
+        r == "meds" -> MedicineScreen(vm, open, back)
+        r == "heart" -> HeartScreen(vm, open, back)
+        r == "takbir" -> TakbirScreen(vm, open, back)
         r == "guide" -> GuideListScreen(vm, open, back)
         r != null && r.startsWith("guide:") -> GuideScreen(vm, r.removePrefix("guide:"), open) { route = "guide" }
         r != null && r.startsWith("dhikr:") -> {
@@ -164,7 +169,7 @@ fun App(
                     1 -> QuranHomeScreen(vm, open)
                     2 -> AmalScreen(vm, open, requestUnlock)
                     3 -> CalendarScreen(vm)
-                    4 -> SettingsScreen(vm, onOpenBattery = { route = "battery" }, requestUnlock = requestUnlock, onOpenProfile = { route = "jamaat" }, onOpenSync = { route = "sync" })
+                    4 -> SettingsScreen(vm, onOpenBattery = { route = "battery" }, requestUnlock = requestUnlock, onOpenProfile = { route = "jamaat" }, onOpenSync = { route = "sync" }, open = { route = it })
                 }
             }
         }

@@ -23,7 +23,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -187,6 +195,26 @@ class PrayerCallActivity : ComponentActivity() {
     }
 }
 
+/**
+ * v0.25: পুরো পর্দার আয়াত/হাদিস কপি বা শেয়ার — ছোট দুটি আইকন।
+ * শেয়ারের লেখার শেষে অ্যাপের নাম, যাতে উৎস বোঝা যায়।
+ */
+@Composable
+internal fun CopyShareRow(text: String) {
+    val ctx = LocalContext.current
+    val clip = LocalClipboardManager.current
+    Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+        IconButton(onClick = {
+            clip.setText(AnnotatedString(text))
+            android.widget.Toast.makeText(ctx, "কপি হয়েছে", android.widget.Toast.LENGTH_SHORT).show()
+        }) { Icon(Icons.Outlined.ContentCopy, contentDescription = "কপি করুন", tint = GoldLight) }
+        IconButton(onClick = {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "$text\n\n— ইস্তিকামাহ অ্যাপ")
+            runCatching { ctx.startActivity(Intent.createChooser(send, "শেয়ার করুন").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }) { Icon(Icons.Outlined.Share, contentDescription = "শেয়ার করুন", tint = GoldLight) }
+    }
+}
+
 @Composable
 private fun CallScreen(
     name: String,
@@ -228,6 +256,7 @@ private fun CallScreen(
                 Spacer(Modifier.height(14.dp))
                 Text(it.shortBn, color = Color.White, fontSize = 19.sp, lineHeight = 29.sp, textAlign = TextAlign.Center)
                 Text("— ${it.refBn}", color = GoldLight, fontSize = 13.sp, textAlign = TextAlign.Center)
+                CopyShareRow("${it.shortBn}\n— ${it.refBn}")
             }
             if (pledge.isNotBlank()) {
                 Spacer(Modifier.height(18.dp))
@@ -298,6 +327,7 @@ internal fun StrongCallScreen(
                 Spacer(Modifier.height(20.dp))
                 Text(it.shortBn, color = Color.White, fontSize = 19.sp, lineHeight = 29.sp, textAlign = TextAlign.Center)
                 Text("— ${it.refBn}", color = GoldLight, fontSize = 13.sp, textAlign = TextAlign.Center)
+                CopyShareRow("${it.shortBn}\n— ${it.refBn}")
             }
         }
         Button(

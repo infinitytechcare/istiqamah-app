@@ -74,7 +74,7 @@ import com.istiqamah.app.engine.Engine
 import java.time.LocalTime
 
 @Composable
-fun SettingsScreen(vm: AppVm, onOpenBattery: () -> Unit, requestUnlock: (() -> Unit) -> Unit, onOpenProfile: () -> Unit = {}, onOpenSync: () -> Unit = {}) {
+fun SettingsScreen(vm: AppVm, onOpenBattery: () -> Unit, requestUnlock: (() -> Unit) -> Unit, onOpenProfile: () -> Unit = {}, onOpenSync: () -> Unit = {}, open: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val p = vm.prefs
     // settingsVersion পড়লে সেটিং বদলের পর এই স্ক্রিন আবার আঁকা হয়
@@ -220,7 +220,7 @@ fun SettingsScreen(vm: AppVm, onOpenBattery: () -> Unit, requestUnlock: (() -> U
                 val todayTimes = remember(vm.settingsVersion) {
                     val today = Engine.today(ctx)
                     Engine.windows(ctx, today)?.let { w ->
-                        Planner.routineFor(today, w, ExtraReminders(routine = NotifKind.ROUTINE.toSet(), qailulaBeforeDhuhr = p.qailulaBeforeDhuhr))
+                        Planner.routineFor(today, w, ExtraReminders(routine = NotifKind.ROUTINE.toSet(), qailulaBeforeDhuhr = p.qailulaBeforeDhuhr, ishraqMin = p.ishraqMin))
                             .associate { it.kind to it.fireAt.toLocalTime() }
                     } ?: emptyMap()
                 }
@@ -230,7 +230,8 @@ fun SettingsScreen(vm: AppVm, onOpenBattery: () -> Unit, requestUnlock: (() -> U
                     NotifKind.DINNER to ("রাতের খাবার" to "মাগরিবের ২০ মিনিট পরে, ইশার আগে"),
                     NotifKind.SLEEP_PREP to ("ঘুমের প্রস্তুতি" to "ইশার পরে, মধ্যরাতের আগে"),
                     NotifKind.FAST_EVE to ("নফল রোজা" to "আগের রাতে: সোম-বৃহস্পতি, আইয়ামে বীয, আরাফা, আশুরা, শাওয়াল"),
-                    NotifKind.DUHA to ("ইশরাক/দোহা" to "সূর্যোদয়ের ২০ মিনিট পরে"),
+                    NotifKind.DUHA to ("ইশরাক/দোহা" to "সূর্যোদয়ের ${Bn.num(p.ishraqMin)} মিনিট পরে"),
+                    NotifKind.AWWABIN to ("আওয়াবিন" to "মাগরিবের পর, ইশার আগে"),
                     NotifKind.TAHAJJUD to ("তাহাজ্জুদ" to "রাতের শেষ তৃতীয়াংশের শুরুতে"),
                 )
                 val enabled = p.routine
@@ -243,6 +244,7 @@ fun SettingsScreen(vm: AppVm, onOpenBattery: () -> Unit, requestUnlock: (() -> U
                     }
                 }
                 Item("কাইলুলার সময়", if (p.qailulaBeforeDhuhr) "যোহরের আগে" else "যোহরের পরে (খাবারের পর)") { dialog = "qailula" }
+                Item("নিষিদ্ধ সময় ও ইশরাক", if (p.forbiddenOn) "নোটিফিকেশন চালু · ইশরাক সূর্যোদয়ের ${Bn.num(p.ishraqMin)} মিনিট পরে" else "নোটিফিকেশন বন্ধ") { open("forbidden") }
             }
             Spacer(Modifier.height(12.dp))
             SectionCard {

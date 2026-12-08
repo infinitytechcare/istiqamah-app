@@ -171,7 +171,17 @@ enum class NotifKind(val isPrayer: Boolean, val priority: Int) {
 
     // ---- v0.22 ----
     /** (নিজে চালু করলে) পবিত্রতার ডাক — শব্দ নিরপেক্ষ, কখনো সিঙ্ক নয় */
-    GHUSL(false, 1);
+    GHUSL(false, 1),
+
+    // ---- v0.25 ----
+    /** মাগরিবের পর আওয়াবিনের নফল (সুন্নত দিনলিপি, নিজে চালু করলে) */
+    AWWABIN(false, 2),
+    /** নিষিদ্ধ সময় — সূর্যোদয় (স্লট ০), যাওয়াল (১), সূর্যাস্তের আগে (২) */
+    FORBIDDEN(false, 1),
+    /** ওষুধ — স্লট = দিনের কোন বেলা */
+    MEDICINE(false, 3),
+    /** সপ্তাহে একবার আখিরাতের স্মরণ */
+    AKHIRAH_WEEKLY(false, 1);
 
     val isHomeNudge: Boolean get() = this == HOME_NUDGE_1 || this == HOME_NUDGE_2 || this == HOME_NUDGE_3
 
@@ -179,7 +189,7 @@ enum class NotifKind(val isPrayer: Boolean, val priority: Int) {
 
     companion object {
         /** সুন্নত দিনলিপির সব ধরন — সেটিংসে এই ক্রমে দেখায় */
-        val ROUTINE: List<NotifKind> get() = listOf(BREAKFAST, QAILULA, DINNER, SLEEP_PREP, FAST_EVE, DUHA, TAHAJJUD)
+        val ROUTINE: List<NotifKind> get() = listOf(BREAKFAST, QAILULA, DINNER, SLEEP_PREP, FAST_EVE, DUHA, AWWABIN, TAHAJJUD)
         /** শুরুতে চালু: খাবার, কাইলুলা, ঘুম, সোম/বৃহস্পতি রোজা; দোহা ও তাহাজ্জুদ ইউজার নিজে চালু করবেন */
         val ROUTINE_DEFAULT: Set<NotifKind> get() = setOf(BREAKFAST, QAILULA, DINNER, SLEEP_PREP, FAST_EVE)
     }
@@ -263,6 +273,16 @@ data class ExtraReminders(
     val tabligh: TablighSettings? = null,
     /** v0.22: ফরজ গোসল বাকি থাকলে; null = নেই */
     val ghusl: GhuslState? = null,
+    /** v0.25: ওষুধ (চালু থাকলে); শুধু ফোনে */
+    val meds: List<MedDose> = emptyList(),
+    /** v0.25: বৃহস্পতিবার রাতে আখিরাতের স্মরণ */
+    val akhirahWeekly: Boolean = false,
+    /** v0.25: রজবের প্রথম তিন দিনে রমজানের প্রস্তুতির দোয়া */
+    val rajabDua: Boolean = true,
+    /** v0.25: ইশরাক সূর্যোদয়ের কত মিনিট পরে (নিষিদ্ধ সময় শেষ) */
+    val ishraqMin: Int = 23,
+    /** v0.25: নিষিদ্ধ সময়ের ডাক — যাওয়াল ও সূর্যাস্তের আগে কত মিনিট; 0 = বন্ধ */
+    val forbiddenMin: Int = 0,
 )
 
 data class PlannerInput(
@@ -385,6 +405,8 @@ object Planner {
             out += akhlaqFor(date, windows, input).filter { it.fireAt.isAfter(input.now) }
             out += extrasFor(date, windows, input).filter { it.fireAt.isAfter(input.now) }
             out += routineFor(date, windows, input.extras).filter { it.fireAt.isAfter(input.now) }
+            out += forbiddenFor(date, windows, input.extras).filter { it.fireAt.isAfter(input.now) }
+            out += lifeExtrasFor(date, windows, input).filter { it.fireAt.isAfter(input.now) }
             reportFor(date, windows, input.extras)?.takeIf { it.fireAt.isAfter(input.now) }?.let { out += it }
         }
         return out.sortedBy { it.fireAt }
@@ -464,7 +486,9 @@ object Planner {
         val night = Duration.between(maghrib.start, isha.end).multipliedBy(2)
         val out = ArrayList<PlannedNotif>()
         fun add(k: NotifKind, at: ZonedDateTime) { if (k in ex.routine) out += PlannedNotif(date, null, k, at) }
-        add(NotifKind.DUHA, sunrise.plusMinutes(20))
+        add(NotifKind.DUHA, sunrise.plusMinutes(ex.ishraqMin.toLong()))
+        // আওয়াবিন: মাগরিবের ফরজ-সুন্নতের পর, ইশার অন্তত ২৫ মিনিট আগে
+        add(NotifKind.AWWABIN, minOf(maghrib.start.plusMinutes(20), isha.start.minusMinutes(25)))
         add(NotifKind.BREAKFAST, sunrise.plusMinutes(90))
         add(NotifKind.QAILULA, if (ex.qailulaBeforeDhuhr) dhuhr.start.minusMinutes(60) else dhuhr.start.plusMinutes(45))
         add(NotifKind.DINNER, maghrib.start.plusMinutes(20))
@@ -472,6 +496,50 @@ object Planner {
         add(NotifKind.TAHAJJUD, maghrib.start.plus(night.multipliedBy(2).dividedBy(3)))
         // FAST_EVE (নফল রোজার আগের রাত) এখন fastingFor-এ — হিজরি তারিখ লাগে
         return out
+    }
+
+    /**
+     * v0.25: নিষিদ্ধ তিন সময় (মুসলিম ৮৩১) — নফল নামাজ নয়, তিলাওয়াত-যিকির চলে।
+     * স্লট ০ = সূর্যোদয় (ইশরাক পর্যন্ত), ১ = যাওয়াল (যোহরের [forbiddenMin] মিনিট আগে),
+     * ২ = সূর্যাস্তের আগে (মাগরিবের [forbiddenMin] মিনিট আগে)।
+     */
+    fun forbiddenFor(date: LocalDate, windows: List<PrayerWindow>, ex: ExtraReminders): List<PlannedNotif> {
+        if (ex.forbiddenMin <= 0) return emptyList()
+        val w = windows.associateBy { it.prayer }
+        val m = ex.forbiddenMin.toLong()
+        return listOf(
+            w.getValue(Prayer.FAJR).end to 0,
+            w.getValue(Prayer.DHUHR).start.minusMinutes(m) to 1,
+            w.getValue(Prayer.MAGHRIB).start.minusMinutes(m) to 2,
+        ).map { (at, slot) -> PlannedNotif(date, null, NotifKind.FORBIDDEN, at, slot = slot) }
+    }
+
+    /** v0.25: ওষুধ, সাপ্তাহিক আখিরাতের স্মরণ, রজবের দোয়া */
+    fun lifeExtrasFor(date: LocalDate, windows: List<PrayerWindow>, input: PlannerInput): List<PlannedNotif> {
+        val ex = input.extras
+        val w = windows.associateBy { it.prayer }
+        val zone = w.getValue(Prayer.FAJR).start.zone
+        val out = ArrayList<PlannedNotif>()
+        Medicine.times(ex.meds, date).forEachIndexed { i, t ->
+            out += PlannedNotif(date, null, NotifKind.MEDICINE, date.atTime(t).atZone(zone), slot = i)
+        }
+        val isha = w.getValue(Prayer.ISHA)
+        if (ex.akhirahWeekly && date.dayOfWeek == java.time.DayOfWeek.THURSDAY)
+            out += PlannedNotif(date, null, NotifKind.AKHIRAH_WEEKLY, minOf(isha.start.plusMinutes(45), isha.end.minusMinutes(20)))
+        if (ex.rajabDua && RajabDua.isDue(input.hijri[date]))
+            out += PlannedNotif(date, null, NotifKind.AKHIRAH_WEEKLY, w.getValue(Prayer.ASR).start.plusMinutes(30), slot = 1)
+        return out
+    }
+
+    /** নিষিদ্ধ সময়ের শুরু-শেষ — নোটিফিকেশন ও পর্দা একই হিসাব দেখে */
+    fun forbiddenSpan(slot: Int, windows: List<PrayerWindow>, ishraqMin: Int, forbiddenMin: Int): Pair<ZonedDateTime, ZonedDateTime> {
+        val w = windows.associateBy { it.prayer }
+        val m = forbiddenMin.toLong()
+        return when (slot) {
+            0 -> w.getValue(Prayer.FAJR).end.let { it to it.plusMinutes(ishraqMin.toLong()) }
+            1 -> w.getValue(Prayer.DHUHR).start.let { it.minusMinutes(m) to it }
+            else -> w.getValue(Prayer.MAGHRIB).start.let { it.minusMinutes(m) to it }
+        }
     }
 
     /**
