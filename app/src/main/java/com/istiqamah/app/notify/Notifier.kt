@@ -568,7 +568,7 @@ object Notifier {
             NotifKind.FORBIDDEN -> {
                 val prefs = Prefs(ctx)
                 val w = Engine.windows(ctx, date) ?: return
-                val (from, to) = Planner.forbiddenSpan(slot, w, prefs.ishraqMin, prefs.forbiddenMin)
+                val (from, to) = com.istiqamah.app.core.Planner.forbiddenSpan(slot, w, prefs.ishraqMin, prefs.forbiddenMin)
                 val mins = java.time.Duration.between(from, to).toMinutes()
                 val what = when (slot) { 0 -> "সূর্যোদয়"; 1 -> "ঠিক দুপুর (যাওয়াল)"; else -> "সূর্যাস্তের সময়" }
                 val title = "এখন নিষিদ্ধ সময় — $what ⏳"
