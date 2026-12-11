@@ -238,7 +238,7 @@ fun QuranTodayCard(vm: AppVm, open: (String) -> Unit) {
     val p = vm.prefs
     @Suppress("UNUSED_VARIABLE") val v = vm.settingsVersion
     val done = Engine.today(ctx) in p.quranDoneDates
-    SectionCard(Modifier.clickable { open("reader") }) {
+    Card16(Modifier.clickable { open("reader") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (done) "📖 আজকের কুরআন ✓" else "📖 আজকের কুরআন — ${p.quranGoal.bn}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Emerald800)

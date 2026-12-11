@@ -87,7 +87,7 @@ fun TodayScreen(vm: AppVm, onOpenContent: (String) -> Unit, open: (String) -> Un
         item { PermissionWarnings(t, onOpenBattery) }
         item { ProfileTodayCard(vm, open) }
         item { RamadanTodayCard(vm, open) }
-        if (vm.prefs.quranOn) item { QuranTodayCard(vm, open); Spacer(Modifier.height(12.dp)) }
+        if (vm.prefs.quranOn) item { QuranTodayCard(vm, open) }
 
         // v0.4: আজ ঘরে মোড কেমন — এক নজরে, বদলাতে এক ট্যাপ
         if (vm.prefs.homeModeOn) item {
@@ -358,5 +358,5 @@ private fun PermissionWarnings(@Suppress("UNUSED_PARAMETER") refresh: TodayState
 
 @Composable
 fun Card16(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    SectionCard(modifier.padding(horizontal = 16.dp, vertical = 6.dp), content)
+    SectionCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).then(modifier), content)
 }

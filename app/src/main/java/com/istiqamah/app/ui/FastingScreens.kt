@@ -284,7 +284,7 @@ fun RamadanTodayCard(vm: AppVm, open: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
     val st by produceState<FastStatus?>(null, ver, refresh) { value = withContext(Dispatchers.IO) { LogStore.get(ctx).fast(today) } }
-    SectionCard(Modifier.clickable { open("fasting") }) {
+    Card16(Modifier.clickable { open("fasting") }) {
         Text("🌙 রমজানের ${Bn.num(h.day)}তম দিন", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Emerald800)
         Text(
             "সাহরি শেষ ${Bn.time(w.getValue(Prayer.FAJR).start.toLocalTime())} · ইফতার ${Bn.time(w.getValue(Prayer.MAGHRIB).start.toLocalTime())}",

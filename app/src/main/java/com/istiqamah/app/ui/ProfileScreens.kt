@@ -286,7 +286,7 @@ fun ProfileTodayCard(vm: AppVm, open: (String) -> Unit) {
     val p = vm.prefs
     @Suppress("UNUSED_VARIABLE") val v = vm.settingsVersion
     when {
-        p.gender == Gender.UNSET -> SectionCard {
+        p.gender == Gender.UNSET -> Card16 {
             Text("আপনি পুরুষ না মহিলা?", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Emerald800)
             Text("পুরুষদের জামাতের সময় ধরে, মহিলাদের আউয়াল ওয়াক্তে ঘরে — রিমাইন্ডার আলাদা হবে।", fontSize = 14.sp, color = Muted)
             Row {
@@ -294,7 +294,7 @@ fun ProfileTodayCard(vm: AppVm, open: (String) -> Unit) {
                 TextButton(onClick = { p.gender = Gender.FEMALE; vm.settingsChanged() }) { Text("মহিলা", color = Emerald700) }
             }
         }
-        p.gender == Gender.FEMALE && p.pausedFrom != null -> SectionCard {
+        p.gender == Gender.FEMALE && p.pausedFrom != null -> Card16 {
             val today = Engine.today(ctx)
             Text("বিরতি চলছে · ${Bn.num(Pause.dayNumber(today, p.pausedFrom!!).toInt())}তম দিন", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Emerald800)
             Text("নামাজের রিমাইন্ডার বন্ধ। যিকির ও দোয়া চালু থাকুক।", fontSize = 14.sp, color = Muted)
