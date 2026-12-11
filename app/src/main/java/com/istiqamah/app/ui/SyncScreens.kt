@@ -78,7 +78,7 @@ fun MacSyncScreen(vm: AppVm, onBack: () -> Unit) {
         val pairs = p.syncPairs
         Column(
             Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
         ) {
             ScreenHeader("ম্যাকের সাথে সিঙ্ক", "একই Wi-Fi-তে — ইন্টারনেট বা সার্ভার ছাড়া", onBack)
 

@@ -72,7 +72,7 @@ private fun TPage(title: String, subtitle: String?, onBack: () -> Unit, content:
     BackHandler(onBack = onBack)
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader(title, subtitle, onBack)
         content()
@@ -180,7 +180,20 @@ internal fun WazifaEditor(start: Wazifa, isNew: Boolean, onSave: (Wazifa) -> Uni
                     )
                     RemoveButton { items.removeAt(i) }
                 }
+                // v0.26: মাঝপথে নিজের নির্দেশ — যেমন প্রতি ৩৩-এ "মুহাম্মাদুর রাসুলুল্লাহ যোগ করুন"
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)) {
+                    OutlinedTextField(
+                        if (it.cueEvery == 0) "" else it.cueEvery.toString(),
+                        { t -> items[i] = items[i].copy(cueEvery = t.filter { c -> c.isDigit() }.take(4).toIntOrNull() ?: 0) },
+                        label = { Text("প্রতি কত বারে", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.width(104.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    OutlinedTextField(it.cue, { t -> items[i] = items[i].copy(cue = t.take(60)) },
+                        label = { Text("মনে করাবে (ঐচ্ছিক)", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f))
+                }
             }
+            if (items.isNotEmpty()) TSub("যেমন: প্রতি ৩৩ বারে — \"এখন মুহাম্মাদুর রাসুলুল্লাহ যোগ করুন\"। ঘর খালি রাখলে কিছু হবে না।")
             if (items.size < Wazifas.MAX_ITEMS) {
                 Text("এক ট্যাপে যোগ:", fontSize = 13.sp, color = Gold, modifier = Modifier.padding(top = 6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -329,7 +342,7 @@ fun TablighScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
             listOf(TablighTask.MASHWARA, TablighTask.TALIM_MASJID, TablighTask.TALIM_HOME).forEach { t ->
                 Text("${t.bn}: ${Bn.num(Tabligh.weekCount(log, t, today))}/৭ দিন", fontSize = 15.sp, color = Ink)
             }
-            Text("এ সপ্তাহের গাশত: ${Bn.num(Tabligh.gashtThisWeek(log, today))}/২", fontSize = 15.sp, color = Ink)
+            Text("এ সপ্তাহের গাশত: ${Bn.num(Tabligh.gashtPerWeek(s))}টার মধ্যে ${Bn.num(Tabligh.gashtThisWeek(log, today))}টা", fontSize = 15.sp, color = Ink)
             Text("গড় মেহনত: দিনে ${Bn.num(Tabligh.mehnatAvg(mins, today))} মিনিট", fontSize = 15.sp, color = Ink)
             Text("মাসে ৩ দিন: ${Tabligh.khurujThisMonth(s, kdone, today)}", fontSize = 15.sp, color = Emerald700)
         }
@@ -367,14 +380,25 @@ fun TablighScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
 
         // ---------- সেটিং ----------
         SectionCard {
-            THead("সাপ্তাহিক ২ গাশত — আসর থেকে মাগরিব")
+            THead("সাপ্তাহিক গাশত — আসর থেকে মাগরিব")
             Text("নিজের মসজিদে: ${dayBn(s.gashtOwn)}", fontSize = 14.sp, color = Ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DAYS.forEach { (d, n) -> Chip(s.gashtOwn == d, n) { set(s.copy(gashtOwn = if (s.gashtOwn == d) null else d)) } }
             }
-            Text("পাশের মসজিদে: ${dayBn(s.gashtNear)}", fontSize = 14.sp, color = Ink)
+            // v0.26: অন্য মসজিদে একাধিক দিন, প্রতিটায় মসজিদের নাম (ঐচ্ছিক)
+            Text("অন্য মসজিদে (একাধিক দিন বাছা যায়)", fontSize = 14.sp, color = Ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                DAYS.forEach { (d, n) -> Chip(s.gashtNear == d, n) { set(s.copy(gashtNear = if (s.gashtNear == d) null else d)) } }
+                DAYS.forEach { (d, n) ->
+                    Chip(d in s.gashtOther, n) { set(s.copy(gashtOther = if (d in s.gashtOther) s.gashtOther - d else s.gashtOther + (d to ""))) }
+                }
+            }
+            DAYS.filter { it.first in s.gashtOther }.forEach { (d, n) ->
+                var name by remember(d) { mutableStateOf(s.gashtOther[d].orEmpty()) }
+                androidx.compose.material3.OutlinedTextField(
+                    value = name, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    onValueChange = { name = it; set(s.copy(gashtOther = s.gashtOther + (d to it))) },
+                    label = { Text("$n — মসজিদের নাম (ঐচ্ছিক)") },
+                )
             }
             Text("আসরের কত আগে মনে করাবে", fontSize = 14.sp, color = Ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

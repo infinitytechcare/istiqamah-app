@@ -59,7 +59,7 @@ fun BodyScreen(vm: AppVm, onBack: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("শরীরের হক", "শক্তিশালী মুমিন আল্লাহর কাছে বেশি প্রিয়", onBack)
 

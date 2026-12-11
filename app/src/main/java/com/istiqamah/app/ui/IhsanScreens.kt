@@ -101,7 +101,7 @@ fun IhsanScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("ইহসান — আল্লাহর সাথে", "যেন তাঁকে দেখছেন; না দেখলেও তিনি তো দেখছেন", onBack)
         ContentRepo.byId(ctx, "h_bukhari_50")?.let { h ->

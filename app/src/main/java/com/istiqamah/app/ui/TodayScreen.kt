@@ -61,7 +61,7 @@ fun TodayScreen(vm: AppVm, onOpenContent: (String) -> Unit, open: (String) -> Un
     val t = vm.todayState ?: return
     var sheet by remember { mutableStateOf<SheetTarget?>(null) }
 
-    LazyColumn(Modifier.fillMaxSize().background(Cream)) {
+    LazyColumn(Modifier.fillMaxSize().background(Cream), state = rememberRouteLazy()) {
         item { Header(vm) }
         item { Spacer(Modifier.height(12.dp)) }
 
@@ -74,6 +74,16 @@ fun TodayScreen(vm: AppVm, onOpenContent: (String) -> Unit, open: (String) -> Un
             }
         }
 
+        // v0.26: যেকোনো আমল/পাতায় সরাসরি যেতে
+        item {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)
+                    .background(Color.White, androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                    .clickable { open("search") }.padding(horizontal = 16.dp, vertical = 12.dp),
+            ) { Text("🔍  অ্যাপে খুঁজুন — আমল, দোয়া, পাতা…", fontSize = 15.sp, color = Muted) }
+            Spacer(Modifier.height(6.dp))
+        }
         item { PermissionWarnings(t, onOpenBattery) }
         item { ProfileTodayCard(vm, open) }
         item { RamadanTodayCard(vm, open) }
@@ -312,10 +322,17 @@ private fun PermissionWarnings(@Suppress("UNUSED_PARAMETER") refresh: TodayState
     // অনুমতি দেওয়ার পর ফিরে এলে আবার যাচাই হবে (onResume → refresh)
     val notifOk = Notifier.canPost(ctx)
     val exactOk = Engine.canExact(ctx)
+    // v0.26: আপডেটের পর অনেক ফোন (Android 14+, বিশেষ করে Xiaomi) পুরো পর্দার অনুমতি তুলে নেয়
+    val fullOk = !com.istiqamah.app.data.Prefs(ctx).fullScreenCall || Notifier.canFullScreen(ctx)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    if (notifOk && exactOk) return
+    if (notifOk && exactOk && fullOk) return
     Card16 {
-        Text("রিমাইন্ডার বন্ধ হয়ে আছে", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+        Text(if (notifOk && exactOk) "পুরো পর্দার ডাক বন্ধ হয়ে গেছে" else "রিমাইন্ডার বন্ধ হয়ে আছে", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+        if (!fullOk) {
+            Text("আপডেটের পর ফোন \"Full screen notifications\" অনুমতিটা বন্ধ করে দিয়েছে — তাই নামাজের ডাক এখন শুধু সাধারণ নোটিফিকেশনে আসবে। এক ট্যাপে আবার চালু করুন।",
+                fontSize = 14.sp, color = Muted, lineHeight = 20.sp)
+            Button(onClick = { Notifier.openFullScreenSettings(ctx) }, colors = ButtonDefaults.buttonColors(containerColor = Emerald700)) { Text("পুরো পর্দার অনুমতি দিন") }
+        }
         if (!notifOk) {
             Text("নোটিফিকেশনের অনুমতি নেই।", fontSize = 14.sp, color = Muted)
             Button(

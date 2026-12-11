@@ -60,6 +60,8 @@ fun App(
     var tab by remember { mutableIntStateOf(0) }
     var content by remember { mutableStateOf<String?>(null) }
     var route by remember { mutableStateOf<String?>(null) }
+    // v0.26: পেছনের পাতার তালিকা — "ফিরে যান" এখন আগের পাতায় যায়, সরাসরি মূল পর্দায় নয়
+    val stack = remember { androidx.compose.runtime.mutableStateListOf<String>() }
 
     // নোটিফিকেশন থেকে এলে সরাসরি আয়াত বা স্ক্রিন খুলি
     LaunchedEffect(openContentId) {
@@ -71,6 +73,7 @@ fun App(
     LaunchedEffect(openRoute) {
         if (openRoute != null) {
             content = null
+            stack.clear()
             route = openRoute
             onRouteOpened()
         }
@@ -81,12 +84,20 @@ fun App(
         // "আমার সংগ্রাম" নিজেই তালার পর্দা দেখায় — খোলা থাকলেও তালা পড়লে ভেতরের লেখা সরে যায়
     }
 
-    val open: (String) -> Unit = { r -> route = r }
-    val back: () -> Unit = { route = null }
+    val open: (String) -> Unit = { r -> route?.let { cur -> if (cur != r) stack.add(cur) }; route = r }
+    val back: () -> Unit = { route?.let { ScrollMemory.forget(it) }; route = stack.removeLastOrNull() }
+    /** নির্দিষ্ট তালিকা-পাতায় ফেরা — সেটা পেছনে থাকলে সেখানেই, নইলে সরাসরি */
+    fun backTo(target: String) {
+        route?.let { ScrollMemory.forget(it) }
+        val i = stack.lastIndexOf(target)
+        if (i >= 0) { while (stack.size > i) stack.removeAt(stack.lastIndex) }
+        route = target
+    }
     val item = content?.let { ContentRepo.byId(ctx, it) }
     val r = route
+    androidx.compose.runtime.CompositionLocalProvider(LocalScreenKey provides (if (item != null) "content:${item.id}" else r ?: "tab:$tab")) {
     when {
-        item != null -> ContentDetail(item) { content = null }
+        item != null -> ContentDetail(item) { ScrollMemory.forget("content:${item.id}"); content = null }
         r == "battery" -> BatteryGuide(vm, back)
         r != null && r.startsWith("azkar:") -> {
             val set = runCatching { AzkarSet.valueOf(r.removePrefix("azkar:")) }.getOrDefault(AzkarSet.MORNING)
@@ -97,23 +108,25 @@ fun App(
         r == "path" -> PathHubScreen(vm, open, back)
         // v0.20
         r == "wazifa" -> WazifaListScreen(vm, open, back)
-        r != null && r.startsWith("wazifa:") -> WazifaScreen(vm, r.removePrefix("wazifa:"), open) { route = "wazifa" }
+        r != null && r.startsWith("wazifa:") -> WazifaScreen(vm, r.removePrefix("wazifa:"), open) { backTo("wazifa") }
         r == "tabligh" -> TablighScreen(vm, open, back)
         r == "daily" -> DailyHelpersScreen(vm, open, back)
         r == "struggle" -> StruggleScreen(vm, requestUnlock, open, back)
         r == "qlessons" -> QuranLessonsScreen(vm, open, back)
-        r != null && r.startsWith("qlesson:") -> QuranLessonScreen(vm, r.removePrefix("qlesson:"), open) { route = "qlessons" }
+        r != null && r.startsWith("qlesson:") -> QuranLessonScreen(vm, r.removePrefix("qlesson:"), open) { backTo("qlessons") }
         r == "asl" -> AslThikanaScreen(vm, open, back)
         r == "fazail" -> SurahFazailScreen(vm, open, back)
         r == "ghusl" -> GhuslScreen(vm, open, back)
         r == "joy" -> JoyScreen(vm, open, back)
         r == "forbidden" -> ForbiddenScreen(vm, open, back)
+        r == "khutbah" -> KhutbahScreen(vm, open, back)
+        r == "search" -> SearchScreen(vm, open, back)
         r == "travel" -> TravelScreen(vm, open, back)
         r == "meds" -> MedicineScreen(vm, open, back)
         r == "heart" -> HeartScreen(vm, open, back)
         r == "takbir" -> TakbirScreen(vm, open, back)
         r == "guide" -> GuideListScreen(vm, open, back)
-        r != null && r.startsWith("guide:") -> GuideScreen(vm, r.removePrefix("guide:"), open) { route = "guide" }
+        r != null && r.startsWith("guide:") -> GuideScreen(vm, r.removePrefix("guide:"), open) { backTo("guide") }
         r != null && r.startsWith("dhikr:") -> {
             // v0.21: "dhikr:SET@PRAYER" — নোটিফিকেশন থেকে এলে কোন নামাজের ঘরে টিক যাবে
             val (sName, pName) = r.removePrefix("dhikr:").split("@").let { it[0] to it.getOrNull(1) }
@@ -131,7 +144,7 @@ fun App(
         r == "zakat" -> ZakatScreen(vm, open, back)
         r == "hajj" -> HajjScreen(vm, back)
         r == "iman" -> ImanHomeScreen(vm, open, back)
-        r != null && r.startsWith("lesson:") -> ImanLessonScreen(vm, r.removePrefix("lesson:"), open) { route = "iman" }
+        r != null && r.startsWith("lesson:") -> ImanLessonScreen(vm, r.removePrefix("lesson:"), open) { backTo("iman") }
         r == "akhirah" -> AkhirahScreen(vm, open, back)
         r == "ihsan" -> IhsanScreen(vm, open, back)
         r == "akhlaq" -> AkhlaqScreen(vm, open, back)
@@ -142,8 +155,8 @@ fun App(
         r == "companions" -> CompanionsScreen(vm, open, back)
         r == "questions" -> QuestionsScreen(vm, back)
         r == "sync" -> MacSyncScreen(vm, back)
-        r != null && r.startsWith("masail:") -> MasailLessonScreen(vm, r.removePrefix("masail:"), open) { route = "deen" }
-        r != null && r.startsWith("akhlaq:") -> AkhlaqAreaScreen(vm, r.removePrefix("akhlaq:"), open) { route = "akhlaq" }
+        r != null && r.startsWith("masail:") -> MasailLessonScreen(vm, r.removePrefix("masail:"), open) { backTo("deen") }
+        r != null && r.startsWith("akhlaq:") -> AkhlaqAreaScreen(vm, r.removePrefix("akhlaq:"), open) { backTo("akhlaq") }
         r != null && (r == "reader" || r.startsWith("reader:")) -> QuranReaderScreen(vm, r.removePrefix("reader").removePrefix(":").toIntOrNull(), back)
         else -> Scaffold(
             containerColor = Cream,
@@ -169,9 +182,10 @@ fun App(
                     1 -> QuranHomeScreen(vm, open)
                     2 -> AmalScreen(vm, open, requestUnlock)
                     3 -> CalendarScreen(vm)
-                    4 -> SettingsScreen(vm, onOpenBattery = { route = "battery" }, requestUnlock = requestUnlock, onOpenProfile = { route = "jamaat" }, onOpenSync = { route = "sync" }, open = { route = it })
+                    4 -> SettingsScreen(vm, onOpenBattery = { open("battery") }, requestUnlock = requestUnlock, onOpenProfile = { open("jamaat") }, onOpenSync = { open("sync") }, open = open)
                 }
             }
         }
+    }
     }
 }

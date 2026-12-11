@@ -645,7 +645,7 @@ private fun MushafPage(
     val mStyle = arStyle.copy(fontSize = arStyle.fontSize * 0.9f)
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
         val minH = maxHeight
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberRouteScroll())) {
             Column(
                 Modifier.fillMaxWidth().heightIn(min = if (pg <= 2) minH * 0.8f else 0.dp).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = if (pg <= 2) Arrangement.Center else Arrangement.Top,

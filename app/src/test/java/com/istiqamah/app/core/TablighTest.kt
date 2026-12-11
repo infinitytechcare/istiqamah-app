@@ -16,7 +16,7 @@ class TablighTest {
     private val mon = LocalDate.of(2026, 12, 7) // সোমবার
     private val dhaka = Location(23.8103, 90.4125, zone)
     private fun windows(d: LocalDate) = PrayerTimesCalculator.windows(PrayerTimesCalculator.compute(d, dhaka), PrayerTimesCalculator.compute(d.plusDays(1), dhaka))
-    private val on = TablighSettings(enabled = true, gashtOwn = DayOfWeek.MONDAY, gashtNear = DayOfWeek.THURSDAY)
+    private val on = TablighSettings(enabled = true, gashtOwn = DayOfWeek.MONDAY, gashtOther = mapOf(DayOfWeek.THURSDAY to ""))
 
     @Test fun offMeansNothing() {
         assertTrue(Tabligh.plan(mon, TablighSettings(), windows(mon), emptyMap(), zone).isEmpty())
@@ -35,7 +35,7 @@ class TablighTest {
         // মঙ্গলবার গাশত নেই
         assertTrue(Tabligh.plan(mon.plusDays(1), on, windows(mon.plusDays(1)), emptyMap(), zone).none { it.kind == NotifKind.TABLIGH_GASHT })
         assertEquals("নিজের মসজিদে", Tabligh.gashtWhere(on, mon))
-        assertEquals("পাশের মসজিদে", Tabligh.gashtWhere(on, mon.plusDays(3)))
+        assertEquals("অন্য মসজিদে", Tabligh.gashtWhere(on, mon.plusDays(3)))
         assertNull(Tabligh.gashtWhere(on, mon.plusDays(1)))
         // একই নামাজের পর দুটো — আলাদা সময়
         val same = Tabligh.plan(mon, on.copy(talimMasjidAfter = Prayer.FAJR), w, emptyMap(), zone)
@@ -100,5 +100,19 @@ class WazifaTest {
             Intensity.LIGHT, emptySet(), emptySet(), emptySet(), ExtraReminders(null, azkar = false, muhasabaAt = null, jumuah = false, weekly = false, wazifas = listOf(a, b))))
         assertEquals(3, pl.count { it.kind == NotifKind.WAZIFA })
         assertTrue(NotifKind.entries.all { it.ordinal < 100 })
+    }
+
+    @Test fun severalOtherMosquesWithNames() {
+        val mon = java.time.LocalDate.of(2026, 12, 7)
+        val s = TablighSettings(enabled = true, gashtOwn = DayOfWeek.MONDAY, gashtOther = mapOf(DayOfWeek.WEDNESDAY to "বড় মসজিদ", DayOfWeek.SATURDAY to "বাজার"))
+        val wed = mon.plusDays(2); val sat = mon.plusDays(5)
+        assertEquals("বড় মসজিদে", Tabligh.gashtWhere(s, wed))
+        assertEquals("বাজার মসজিদে", Tabligh.gashtWhere(s, sat))
+        assertEquals(3, Tabligh.gashtPerWeek(s))
+        assertTrue(Tabligh.isGashtDay(s, wed) && Tabligh.isGashtDay(s, sat) && !Tabligh.isGashtDay(s, mon.plusDays(3)))
+        val back = Tabligh.decodeOther(Tabligh.encodeOther(s.gashtOther + (DayOfWeek.FRIDAY to "a;b=c")))
+        assertEquals(setOf(DayOfWeek.WEDNESDAY, DayOfWeek.SATURDAY, DayOfWeek.FRIDAY), back.keys)
+        assertEquals("বড় মসজিদ", back[DayOfWeek.WEDNESDAY])
+        assertTrue(Tabligh.decodeOther("x;9=a;=b").isEmpty())
     }
 }

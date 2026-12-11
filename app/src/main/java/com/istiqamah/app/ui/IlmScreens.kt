@@ -87,7 +87,7 @@ fun IlmScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("ইলম ও দাওয়াহ", "শেখা, মনে রাখা, আর অন্যকে আল্লাহর দিকে ডাকা", onBack)
         SectionCard {

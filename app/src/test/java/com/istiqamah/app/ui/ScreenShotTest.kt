@@ -71,6 +71,8 @@ class ScreenShotTest {
     @Test fun travel() = shot("travel") { TravelScreen(vm, noop) {} }
     @Test fun meds() = shot("meds") { MedicineScreen(vm, noop) {} }
     @Test fun heart() = shot("heart") { HeartScreen(vm, noop) {} }
+    @Test fun khutbah() = shot("khutbah") { KhutbahScreen(vm, noop) {} }
+    @Test fun search() = shot("search") { SearchScreen(vm, noop) {} }
     @Test fun guideList() = shot("guide") { GuideListScreen(vm, noop) {} }
     @Test fun guideJobless() = shot("guide-jobless") { GuideScreen(vm, "jobless", noop) {} }
 
@@ -112,7 +114,7 @@ class ScreenShotTest {
     }
 
     @Test fun tabligh() {
-        vm.prefs.tabligh = TablighSettings(enabled = true, gashtOwn = LocalDate.now().dayOfWeek, gashtNear = DayOfWeek.THURSDAY,
+        vm.prefs.tabligh = TablighSettings(enabled = true, gashtOwn = LocalDate.now().dayOfWeek, gashtOther = mapOf(DayOfWeek.THURSDAY to "বড়", DayOfWeek.SUNDAY to ""),
             khurujStart = LocalDate.now().plusDays(5))
         shot("tabligh") { TablighScreen(vm, noop) {} }
     }

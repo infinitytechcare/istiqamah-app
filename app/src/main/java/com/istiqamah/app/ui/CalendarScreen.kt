@@ -51,7 +51,7 @@ fun CalendarScreen(vm: AppVm) {
     var sheetFor by remember { mutableStateOf<Pair<LocalDate, Prayer>?>(null) }
     val month = vm.month
 
-    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().verticalScroll(rememberRouteScroll()).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.showMonth(month.minusMonths(1)) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "আগের মাস") }
             Text(Bn.monthYear(month.atDay(1)), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Emerald800, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)

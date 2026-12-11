@@ -97,7 +97,7 @@ fun SettingsScreen(vm: AppVm, onOpenBattery: () -> Unit, requestUnlock: (() -> U
                 soundChanged()
             }
         }
-        Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().verticalScroll(rememberRouteScroll()).padding(16.dp)) {
             Text("সেটিংস", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Emerald800)
             Spacer(Modifier.height(12.dp))
 
@@ -479,7 +479,7 @@ fun BatteryGuide(vm: AppVm, onBack: () -> Unit) {
     val g = remember { brandGuide() }
     val pm = ctx.getSystemService(PowerManager::class.java)
     val ignoring = pm?.isIgnoringBatteryOptimizations(ctx.packageName) == true
-    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberRouteScroll()).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "ফিরে যান", tint = Emerald800) }
             Text("ব্যাটারি গাইড", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Emerald800)

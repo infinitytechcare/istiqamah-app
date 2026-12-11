@@ -85,7 +85,7 @@ fun AkhlaqScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("আখলাক ও বান্দার হক", "ইহসান — মানুষের সাথে", onBack)
         SectionCard {
@@ -197,7 +197,7 @@ fun AkhlaqAreaScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: () 
     val data = rememberQuran()
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader(a.title, a.subtitle, onBack)
         SectionCard {

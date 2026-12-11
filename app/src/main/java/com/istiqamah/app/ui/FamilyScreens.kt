@@ -81,7 +81,7 @@ fun FamilyScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("পরিবার", "প্রত্যেকে দায়িত্বশীল — পরিবার সম্পর্কে জিজ্ঞেস করা হবে (বুখারি ৮৯৩)", onBack)
 

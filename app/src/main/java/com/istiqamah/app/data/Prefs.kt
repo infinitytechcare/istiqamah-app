@@ -1088,7 +1088,7 @@ class Prefs(context: Context) {
             val a = org.json.JSONArray(sp.getString("wazifas", "[]"))
             (0 until a.length()).map { i ->
                 val o = a.getJSONObject(i)
-                val items = o.optJSONArray("items")?.let { x -> (0 until x.length()).map { j -> x.getJSONObject(j).let { com.istiqamah.app.core.WazifaItem(it.optString("t"), it.optInt("n")) } } }.orEmpty()
+                val items = o.optJSONArray("items")?.let { x -> (0 until x.length()).map { j -> x.getJSONObject(j).let { com.istiqamah.app.core.WazifaItem(it.optString("t"), it.optInt("n"), it.optInt("ce", 0), it.optString("cu", "")) } } }.orEmpty()
                 val times = o.optJSONArray("times")?.let { x -> (0 until x.length()).mapNotNull { j -> runCatching { LocalTime.parse(x.getString(j)) }.getOrNull() } }.orEmpty()
                 com.istiqamah.app.core.Wazifa(o.getString("id"), o.optString("title"), items, o.optString("from"), times)
             }
@@ -1097,11 +1097,27 @@ class Prefs(context: Context) {
             val a = org.json.JSONArray()
             v.take(com.istiqamah.app.core.Wazifas.MAX).map { com.istiqamah.app.core.Wazifas.clean(it) }.forEach { w ->
                 a.put(org.json.JSONObject().put("id", w.id).put("title", w.title).put("from", w.from)
-                    .put("items", org.json.JSONArray().also { x -> w.items.forEach { x.put(org.json.JSONObject().put("t", it.text).put("n", it.count)) } })
+                    .put("items", org.json.JSONArray().also { x -> w.items.forEach { x.put(org.json.JSONObject().put("t", it.text).put("n", it.count).put("ce", it.cueEvery).put("cu", it.cue)) } })
                     .put("times", org.json.JSONArray(w.times.map { it.toString() })))
             }
             sp.edit().putString("wazifas", a.toString()).apply()
         }
+
+    // ---------- v0.26: সম্প্রতি খোঁজা ----------
+    var recentSearches: List<String>
+        get() = sp.getString("recent_search", "")!!.split('\n').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("recent_search", v.take(8).joinToString("\n")).apply()
+    fun addRecentSearch(q: String) { recentSearches = (listOf(q) + recentSearches.filter { it != q }).take(8) }
+
+    // ---------- v0.26: কাউন্টারের সংকেত ----------
+    /** ধাপ/আমল শেষে: 0 = শুধু ভাইব্রেশন, 1 = ভাইব্রেশন + ছোট শব্দ, 2 = কিছুই না */
+    var counterDoneSignal: Int
+        get() = sp.getInt("ctr_done_sig", 0)
+        set(v) = sp.edit().putInt("ctr_done_sig", v).apply()
+    /** মাঝের চিহ্ন — প্রতি এত বারে ছোট দুই টুক ভাইব্রেশন */
+    var counterMarks: Set<Int>
+        get() = sp.getString("ctr_marks", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()
+        set(v) = sp.edit().putString("ctr_marks", v.sorted().joinToString(",")).apply()
 
     /** ওজিফা মাঝপথে ছেড়ে গেলে কোথায় ছিলেন: (তারিখ, আইডি) → (ধাপ, সংখ্যা) — শুধু আজকেরটা */
     fun wazifaProgress(d: LocalDate, id: String): Pair<Int, Int> {
@@ -1125,7 +1141,10 @@ class Prefs(context: Context) {
                 talimMasjidAfter = prayer("tb_talim_m", d.talimMasjidAfter),
                 talimHomeAt = when (val m = sp.getInt("tb_talim_h", -2)) { -2 -> d.talimHomeAt; -1 -> null; else -> LocalTime.of(m / 60, m % 60) },
                 mehnatTargetMin = sp.getInt("tb_target", d.mehnatTargetMin),
-                gashtOwn = day("tb_g1"), gashtNear = day("tb_g2"),
+                gashtOwn = day("tb_g1"),
+                // v0.26: পুরোনো "পাশের মসজিদ" একটা দিন থাকলে সেটাই নতুন তালিকার প্রথম দিন
+                gashtOther = sp.getString("tb_g_other", null)?.let { com.istiqamah.app.core.Tabligh.decodeOther(it) }
+                    ?: day("tb_g2")?.let { mapOf(it to "") } ?: emptyMap(),
                 gashtLeadMin = sp.getInt("tb_glead", d.gashtLeadMin),
                 khurujStart = sp.getString("tb_kstart", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 khurujDays = sp.getInt("tb_kdays", d.khurujDays),
@@ -1137,7 +1156,8 @@ class Prefs(context: Context) {
                 .putInt("tb_talim_m", v.talimMasjidAfter?.ordinal ?: -1)
                 .putInt("tb_talim_h", v.talimHomeAt?.let { it.hour * 60 + it.minute } ?: -1)
                 .putInt("tb_target", v.mehnatTargetMin.coerceIn(10, 600))
-                .putInt("tb_g1", v.gashtOwn?.value ?: 0).putInt("tb_g2", v.gashtNear?.value ?: 0)
+                .putInt("tb_g1", v.gashtOwn?.value ?: 0)
+                .putString("tb_g_other", com.istiqamah.app.core.Tabligh.encodeOther(v.gashtOther))
                 .putInt("tb_glead", v.gashtLeadMin.coerceIn(0, 120))
                 .putString("tb_kstart", v.khurujStart?.toString())
                 .putInt("tb_kdays", v.khurujDays.coerceIn(1, 120))

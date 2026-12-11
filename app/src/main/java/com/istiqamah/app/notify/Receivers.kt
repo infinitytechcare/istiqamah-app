@@ -143,6 +143,10 @@ class ActionReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val ctx = context.applicationContext
-        work { Engine.reschedule(ctx) }
+        work {
+            Engine.reschedule(ctx)
+            // v0.26: আপডেট/রিবুটের পর পুরো পর্দার অনুমতি গেছে কিনা
+            if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED || intent.action == Intent.ACTION_BOOT_COMPLETED) Notifier.fullScreenLost(ctx)
+        }
     }
 }

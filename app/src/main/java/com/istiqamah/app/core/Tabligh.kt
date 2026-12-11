@@ -15,7 +15,11 @@ import java.time.ZonedDateTime
 // =====================================================================
 
 /** ওজিফার একটা যিকির — নিজের লেখা, যত বার */
-data class WazifaItem(val text: String, val count: Int)
+/**
+ * [cueEvery] > 0 হলে প্রতি এত বারে [cue] লেখাটা দেখাবে আর আলাদা ভাইব্রেশন দেবে
+ * (যেমন প্রতি ৩৩-এ "এখন মুহাম্মাদুর রাসুলুল্লাহ যোগ করুন") — উস্তাদ যেমন বলেছেন।
+ */
+data class WazifaItem(val text: String, val count: Int, val cueEvery: Int = 0, val cue: String = "")
 
 /** নিজের উস্তাদের দেওয়া আমল (ওজিফা) */
 data class Wazifa(
@@ -28,7 +32,7 @@ data class Wazifa(
     val times: List<LocalTime> = emptyList(),
 ) {
     val total: Int get() = items.sumOf { it.count }
-    fun steps(): List<TasbihStep> = items.filter { it.count > 0 && it.text.isNotBlank() }.map { TasbihStep("", it.text, it.count) }
+    fun steps(): List<TasbihStep> = items.filter { it.count > 0 && it.text.isNotBlank() }.map { TasbihStep("", it.text, it.count, it.cueEvery, it.cue) }
 }
 
 object Wazifas {
@@ -56,7 +60,7 @@ object Wazifas {
     fun clean(w: Wazifa): Wazifa = w.copy(
         title = w.title.trim().take(40).ifBlank { "উস্তাদের আমল" },
         from = w.from.trim().take(40),
-        items = w.items.map { it.copy(text = it.text.trim().take(80), count = it.count.coerceIn(0, MAX_COUNT)) }
+        items = w.items.map { it.copy(text = it.text.trim().take(80), count = it.count.coerceIn(0, MAX_COUNT), cueEvery = it.cueEvery.coerceIn(0, it.count.coerceIn(0, MAX_COUNT)), cue = it.cue.trim().take(60)) }
             .filter { it.text.isNotBlank() && it.count > 0 }.take(MAX_ITEMS),
         times = w.times.distinct().sorted().take(3),
     )
@@ -105,8 +109,8 @@ data class TablighSettings(
     val mehnatTargetMin: Int = 150,
     /** নিজের মসজিদের গাশতের দিন */
     val gashtOwn: DayOfWeek? = null,
-    /** পাশের মসজিদের গাশতের দিন */
-    val gashtNear: DayOfWeek? = null,
+    /** v0.26: অন্য মসজিদের গাশত — একাধিক দিন, প্রতিটায় মসজিদের নাম (খালি = "অন্য মসজিদে") */
+    val gashtOther: Map<DayOfWeek, String> = emptyMap(),
     /** আসরের কত মিনিট আগে গাশতের কথা মনে করাবে */
     val gashtLeadMin: Int = 20,
     /** আল্লাহর রাস্তায় বের হওয়ার শুরুর তারিখ */
@@ -134,14 +138,27 @@ object Tabligh {
         return !date.isBefore(a) && !date.isAfter(b)
     }
 
-    fun isGashtDay(s: TablighSettings, date: LocalDate): Boolean = date.dayOfWeek == s.gashtOwn || date.dayOfWeek == s.gashtNear
+    fun isGashtDay(s: TablighSettings, date: LocalDate): Boolean = date.dayOfWeek == s.gashtOwn || date.dayOfWeek in s.gashtOther
 
     /** আজকের গাশত কোন মসজিদে */
-    fun gashtWhere(s: TablighSettings, date: LocalDate): String? = when (date.dayOfWeek) {
+    fun gashtWhere(s: TablighSettings, date: LocalDate): String? = when (val d = date.dayOfWeek) {
         s.gashtOwn -> "নিজের মসজিদে"
-        s.gashtNear -> "পাশের মসজিদে"
+        in s.gashtOther -> s.gashtOther[d].orEmpty().trim().let { if (it.isBlank()) "অন্য মসজিদে" else "$it মসজিদে".replace("মসজিদ মসজিদে", "মসজিদে") }
         else -> null
     }
+
+    /** সপ্তাহে কয়টা গাশত ঠিক করা আছে */
+    fun gashtPerWeek(s: TablighSettings): Int = (s.gashtOther.keys + listOfNotNull(s.gashtOwn)).toSet().size
+
+    /** "3=বড় মসজিদ;5=" — নাম থেকে ; আর = বাদ */
+    fun encodeOther(m: Map<DayOfWeek, String>): String =
+        m.entries.sortedBy { it.key.value }.joinToString(";") { "${it.key.value}=${it.value.replace(";", " ").replace("=", " ").trim()}" }
+
+    fun decodeOther(s: String?): Map<DayOfWeek, String> = s.orEmpty().split(';').mapNotNull { part ->
+        val i = part.indexOf('=')
+        if (i <= 0) return@mapNotNull null
+        part.substring(0, i).toIntOrNull()?.takeIf { it in 1..7 }?.let { DayOfWeek.of(it) to part.substring(i + 1) }
+    }.toMap()
 
     private fun afterPrayer(date: LocalDate, p: Prayer, w: Map<Prayer, PrayerWindow>, jamaat: Map<Pair<LocalDate, Prayer>, JamaatTime>): ZonedDateTime? {
         val win = w[p] ?: return null

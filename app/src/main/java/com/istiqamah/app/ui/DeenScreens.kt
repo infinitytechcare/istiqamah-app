@@ -74,7 +74,7 @@ fun DeenHubScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
     val done = p.masailDone
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("দ্বীনের মৌলিক শিক্ষা", "পবিত্রতা থেকে মৃত্যুর প্রস্তুতি — যা না জানলেই নয়", onBack)
         SectionCard(Modifier.clickable { open("companions") }) {
@@ -120,7 +120,7 @@ fun CompanionsScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
     var done by remember { mutableStateOf(p.companionsDone) }
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("পথের তিন সঙ্গী", "অ্যাপ যা পারবে না", onBack)
         SectionCard {
@@ -172,7 +172,7 @@ fun MasailLessonScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: (
     var ask by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader(l.title, l.group.title, onBack)
         MadhhabNote()
@@ -357,7 +357,7 @@ fun QuestionsScreen(vm: AppVm, onBack: () -> Unit) {
     fun save(v: List<AlimQuestion>) { list = v; p.questions = v }
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("প্রশ্নের খাতা", "আলেমকে জিজ্ঞেস করার জন্য — শুধু ফোনে, এনক্রিপ্ট করে", onBack)
         Button(onClick = { add = true }, colors = ButtonDefaults.buttonColors(containerColor = Emerald700)) { Text("+ নতুন প্রশ্ন") }

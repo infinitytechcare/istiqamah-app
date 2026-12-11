@@ -107,7 +107,29 @@ object Daily {
 // যিকির — "দুটি অভ্যাস সহজ, কিন্তু আমলকারী কম"
 // ---------------------------------------------------------------------
 
-data class TasbihStep(val arabic: String, val bn: String, val count: Int)
+data class TasbihStep(val arabic: String, val bn: String, val count: Int, val cueEvery: Int = 0, val cue: String = "")
+
+/**
+ * v0.26: চোখ না দেখেও টের পাওয়ার সংকেত।
+ * STEP_DONE = একটা ধাপ শেষ, ALL_DONE = পুরো আমল শেষ, CUE = নিজের লেখা নির্দেশ, MARK = মাঝের চিহ্ন (৩৩/৫০/১০০…)।
+ */
+enum class CounterSignal { STEP_DONE, ALL_DONE, CUE, MARK }
+
+object CounterCue {
+    /** সেটিংসে বাছাইয়ের জন্য মাঝের চিহ্ন */
+    val MARK_CHOICES = listOf(10, 33, 50, 100)
+
+    /**
+     * এক ট্যাপের পর কোন সংকেত — [count] নতুন সংখ্যা (এই ধাপে), [lastStep] শেষ ধাপ কিনা।
+     * অগ্রাধিকার: শেষ > ধাপ শেষ > নিজের নির্দেশ > মাঝের চিহ্ন।
+     */
+    fun after(step: TasbihStep, count: Int, lastStep: Boolean, marks: Set<Int>): CounterSignal? = when {
+        count >= step.count -> if (lastStep) CounterSignal.ALL_DONE else CounterSignal.STEP_DONE
+        step.cueEvery > 0 && count > 0 && count % step.cueEvery == 0 -> CounterSignal.CUE
+        count > 0 && marks.any { it > 0 && count % it == 0 } -> CounterSignal.MARK
+        else -> null
+    }
+}
 
 enum class DhikrSet(val bn: String) {
     AFTER_PRAYER_EASY("নামাজের পর (সহজ ১০-১০-১০)"), AFTER_PRAYER_FULL("নামাজের পর (৩৩-৩৩-৩৪)"), SLEEP("ঘুমের সময় (৩৩-৩৩-৩৪)"), DUROOD_80("জুমার দিন আসরের পর দরুদ (৮০)"),

@@ -1,6 +1,8 @@
 package com.istiqamah.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -360,5 +362,81 @@ fun HeartScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
             SwitchLine("রজবের প্রথম তিন দিন মনে করাবে", "আসরের পর", remember(v) { p.rajabDua }) { p.rajabDua = it; v++; vm.settingsChanged() }
         }
         Sub("সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
+    }
+}
+
+// ---------------------------------------------------------------------
+// v0.26: জুমার দ্বিতীয় খুতবা — অর্থসহ
+// ---------------------------------------------------------------------
+
+@Composable
+fun KhutbahScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
+    Page("জুমার দ্বিতীয় খুতবা", "আরবি · উচ্চারণ · অর্থ", onBack) {
+        Sub(com.istiqamah.app.core.Khutbah.NOTE)
+        Spacer(Modifier.height(10.dp))
+        com.istiqamah.app.core.Khutbah.SECOND.forEachIndexed { i, k ->
+            SectionCard {
+                Text("${Bn.num(i + 1)}. ${k.title}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (k.isQuran) Gold else Emerald800)
+                Text(k.arabic, fontFamily = AmiriQuran, fontSize = 21.sp, lineHeight = 40.sp, color = Emerald800, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth())
+                Text(k.pron, fontSize = 15.sp, color = Ink, lineHeight = 23.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("অর্থ: ${k.meaning}", fontSize = 14.sp, color = Muted, lineHeight = 21.sp)
+                k.ref?.let { Text("— $it", fontSize = 12.sp, color = Muted) }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        SectionCard {
+            H("খুতবা শোনার আদব")
+            com.istiqamah.app.core.Khutbah.ADAB.forEach { ProofLine(it) }
+        }
+        TextButton(onClick = { open("fazail") }) { Text("জুমার দিন সূরা কাহফ ›", color = Emerald700) }
+        Sub("সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
+    }
+}
+
+// ---------------------------------------------------------------------
+// v0.26: অ্যাপে খুঁজুন
+// ---------------------------------------------------------------------
+
+@Composable
+fun SearchScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
+    val p = vm.prefs
+    var q by remember { mutableStateOf("") }
+    var recent by remember { mutableStateOf(p.recentSearches) }
+    val found = remember(q) { com.istiqamah.app.core.AppSearch.search(q) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    fun go(e: com.istiqamah.app.core.SearchEntry) {
+        if (q.isNotBlank()) { p.addRecentSearch(q.trim()); recent = p.recentSearches }
+        open(e.route)
+    }
+    Page("অ্যাপে খুঁজুন", "আমল, যিকির, দোয়া, মাসআলা, পাতা", onBack) {
+        OutlinedTextField(q, { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            label = { Text("যেমন: ইশরাক, সফর, কুরসি, গাশত") })
+        Spacer(Modifier.height(8.dp))
+        if (q.isBlank()) {
+            if (recent.isNotEmpty()) {
+                Text("সম্প্রতি খুঁজেছেন", fontSize = 13.sp, color = Muted)
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    recent.forEach { r -> FilterChip(selected = false, onClick = { q = r }, label = { Text(r) }) }
+                }
+                TextButton(onClick = { p.recentSearches = emptyList(); recent = emptyList() }) { Text("মুছে দিন", color = Muted) }
+            } else Sub("কী খুঁজছেন লিখুন — বাংলা বা ইংরেজিতে, বানান একটু আলাদা হলেও মিলবে।")
+        } else if (found.isEmpty()) {
+            Sub("কিছু মেলেনি — অন্য শব্দে লিখে দেখুন।")
+        } else {
+            found.forEach { e ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
+                    .padding(vertical = 3.dp).background(Color.White, RoundedCornerShape(12.dp))
+                    .clickable { go(e) }.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(e.title, fontSize = 15.sp, color = Ink, fontWeight = FontWeight.SemiBold)
+                        Text(e.group, fontSize = 12.sp, color = Muted)
+                    }
+                    Text("›", fontSize = 20.sp, color = Emerald700)
+                }
+            }
+        }
     }
 }

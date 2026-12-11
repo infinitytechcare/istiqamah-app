@@ -38,7 +38,7 @@ fun ContentDetail(item: ContentItem, onBack: () -> Unit) {
     val ctx = LocalContext.current
     BackHandler(onBack = onBack)
     Column(
-        Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberRouteScroll())
     ) {
         Row(Modifier.padding(8.dp)) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "ফিরে যান", tint = Emerald800) }

@@ -109,7 +109,7 @@ fun ZakatScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("যাকাত ও সদকা", "হিসাব শুধু আপনার ফোনে, এনক্রিপ্ট করা", onBack)
 
@@ -249,7 +249,7 @@ fun HajjScreen(vm: AppVm, onBack: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("হজ ও উমরাহ", "নিয়ত থেকে প্রস্তুতি", onBack)
         SectionCard {

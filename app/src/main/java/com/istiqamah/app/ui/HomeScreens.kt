@@ -88,7 +88,7 @@ fun HomeAloneScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("ঘরে-একা নামাজ", "অফিসে পড়া হয়, ঘরে অলসতা — তার সমাধান", onBack)
 
@@ -402,7 +402,7 @@ fun EaseKeysScreen(onOpenContent: (String) -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("নামাজ কঠিন — কিন্তু কাদের জন্য নয়?", "কুরআন-হাদিস থেকে ৮টি চাবি", onBack)
         ContentRepo.byId(ctx, "q_2_45_46")?.let { head ->

@@ -307,6 +307,39 @@ object Notifier {
         return ctx.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
     }
 
+    /** v0.26: সরাসরি "Full screen notifications" সেটিংস পাতা (না থাকলে অ্যাপের নোটিফিকেশন সেটিংস) */
+    fun openFullScreenSettings(ctx: Context) {
+        val i = if (Build.VERSION.SDK_INT >= 34)
+            Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:${ctx.packageName}"))
+        else Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(i) }.onFailure {
+            runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
+
+    /**
+     * v0.26: আপডেট বা রিবুটের পর পুরো পর্দার অনুমতি হারালে একটা নোটিফিকেশন — ট্যাপে সরাসরি সেটিংস।
+     * অ্যাপ নিজে অনুমতি ফিরিয়ে দিতে পারে না; ব্যবহারকারীকে একবার সুইচ চালু করতে হয়।
+     */
+    fun fullScreenLost(ctx: Context) {
+        if (!canPost(ctx) || !Prefs(ctx).fullScreenCall || canFullScreen(ctx)) return
+        createChannels(ctx)
+        val target = if (Build.VERSION.SDK_INT >= 34)
+            Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:${ctx.packageName}"))
+        else Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+        val pi = PendingIntent.getActivity(ctx, FULL_SCREEN_LOST_ID, target, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(ctx, channelId(ctx, CH_AYAH))
+            .setSmallIcon(R.drawable.ic_notification).setColor(0xFF105440.toInt())
+            .setContentTitle("পুরো পর্দার ডাক বন্ধ হয়ে গেছে")
+            .setContentText("আপডেটের পর ফোন অনুমতিটা তুলে নিয়েছে — এক ট্যাপে আবার চালু করুন")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("আপডেটের পর ফোন \"Full screen notifications\" অনুমতি বন্ধ করে দিয়েছে। ট্যাপ করুন, তারপর সুইচটা চালু করুন — না হলে নামাজের ডাক লক স্ক্রিনের ওপরে আসবে না।"))
+            .setContentIntent(pi).setAutoCancel(true)
+            .build()
+        runCatching { NotificationManagerCompat.from(ctx).notify(FULL_SCREEN_LOST_ID, n) }
+    }
+    private const val FULL_SCREEN_LOST_ID = 777_001
+
     /** শুক্রবার যোহর = জুমা */
     private fun prayerName(date: LocalDate, p: Prayer) =
         if (p == Prayer.DHUHR && date.dayOfWeek == java.time.DayOfWeek.FRIDAY) "জুমা/যোহর" else p.bn

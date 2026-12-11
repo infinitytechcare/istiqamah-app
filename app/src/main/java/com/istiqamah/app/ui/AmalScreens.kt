@@ -72,7 +72,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AmalScreen(vm: AppVm, open: (String) -> Unit, requestUnlock: (() -> Unit) -> Unit) {
     val t = vm.todayState ?: return
-    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().verticalScroll(rememberRouteScroll()).padding(16.dp)) {
         Text("আমল", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Emerald800)
         Text("নামাজের পরের ধাপ — যিকির, নিজের হিসাব আর গুনাহ ছাড়ার লড়াই", fontSize = 14.sp, color = Muted)
         Spacer(Modifier.height(12.dp))
@@ -438,7 +438,7 @@ fun MuhasabaScreen(vm: AppVm, requestUnlock: (() -> Unit) -> Unit, onBack: () ->
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp)) {
         ScreenHeader("রাতের মুহাসাবা", Bn.date(t.today), onBack)
         Text(
             "“হে মুমিনগণ, আল্লাহকে ভয় কর। প্রত্যেক ব্যক্তির উচিত, আগামী কালের জন্যে সে কি প্রেরণ করে, তা চিন্তা করা।” — সূরা আল-হাশর ৫৯:১৮",
@@ -543,7 +543,7 @@ fun SinsScreen(vm: AppVm, onBack: () -> Unit) {
     var slipFor by remember { mutableStateOf<Long?>(null) }
     var comfort by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp)) {
         ScreenHeader("গুনাহ ছাড়ার লড়াই", "সর্বোচ্চ ৩টা লক্ষ্য — একটা একটা করে জয়", onBack)
         if (priv == null) {
             Text("লোড হচ্ছে…", color = Muted)
@@ -672,7 +672,7 @@ fun WeeklyScreen(vm: AppVm, onBack: () -> Unit) {
     LaunchedEffect(Unit) { vm.loadWeekly() }
     val r = vm.weekly
     val t = vm.todayState
-    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp)) {
         ScreenHeader("সাপ্তাহিক পর্যালোচনা", r?.let { "${Bn.date(it.from)} – ${Bn.date(it.to)}" }, onBack)
         if (r == null) {
             Text("হিসাব হচ্ছে…", color = Muted)

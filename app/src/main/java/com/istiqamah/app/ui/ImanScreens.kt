@@ -78,7 +78,7 @@ fun ImanHomeScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
     val todayCard = Akhirah.CARDS[Akhirah.forDay(Engine.today(ctx))]
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("ঈমানের ৬ রুকন", "হাদিসে জিবরাইল (মুসলিম ৮) ধরে — পাঠ, আয়াত-হাদিস আর ছোট কুইজ", onBack)
         SectionCard {
@@ -147,7 +147,7 @@ fun ImanLessonScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: () 
     val picks = remember(key) { mutableStateListOf<Int?>().apply { repeat(lesson.quiz.size) { add(null) } } }
     var checked by remember(key) { mutableStateOf(false) }
     var passedNow by remember(key) { mutableStateOf(false) }
-    val scroll = rememberScrollState()
+    val scroll = rememberRouteScroll()
     val scope = rememberCoroutineScope()
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
@@ -305,7 +305,7 @@ fun AkhirahScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
 @Composable
 private fun AkhirahPage(c: AkhirahCard, data: QuranData?, open: (String) -> Unit, isToday: Boolean, indoPak: Boolean) {
     val ctx = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp)) {
         if (isToday) Text("আজকের কার্ড", fontSize = 13.sp, color = Gold, fontWeight = FontWeight.SemiBold)
         Text(c.title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Emerald800)
         Spacer(Modifier.height(8.dp))

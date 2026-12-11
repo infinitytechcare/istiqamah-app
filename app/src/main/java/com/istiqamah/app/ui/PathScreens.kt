@@ -63,6 +63,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.border
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -141,7 +144,7 @@ internal fun Page(title: String, subtitle: String?, onBack: () -> Unit, content:
     BackHandler(onBack = onBack)
     Column(
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader(title, subtitle, onBack)
         content()
@@ -395,6 +398,24 @@ fun DailyHelpersScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
             SwitchLine("ফজর ও মাগরিবের পর ৭ বার \"আজিরনি মিনান নার\"", "কথা বলার আগে — নামাজের পরের নোটিফিকেশনে আলাদা টিক (হাদিসটির সনদে মতভেদ আছে, দলিলে লেখা)", p.dhikrNar) { p.dhikrNar = it; v++ }
             SwitchLine("জুমার দিন আসরের পর দরুদ", "জামাতের ১৫ মিনিট পরে (নইলে আসরের ২৫ মিনিট পরে); ৮০ বার গোনার কাউন্টার", p.jumuahDurood) { p.jumuahDurood = it; changed() }
             Sub("ঘুমের প্রস্তুতির নোটিফিকেশনে এখন ৩৩-৩৩-৩৪ আর আয়াতুল কুরসির কাউন্টার খোলে।")
+            Spacer(Modifier.height(6.dp))
+            Text("কাউন্টারের সংকেত — চোখ না দেখেও টের পাবেন", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+            Text("ধাপ বা পুরো আমল শেষ হলে", fontSize = 14.sp, color = Ink)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0 to "শুধু ভাইব্রেশন", 1 to "ভাইব্রেশন + শব্দ", 2 to "কিছু না").forEach { (m, l) ->
+                    FilterChip(selected = p.counterDoneSignal == m, onClick = { p.counterDoneSignal = m; v++ }, label = { Text(l, fontSize = 13.sp) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White))
+                }
+            }
+            Text("মাঝের চিহ্ন — প্রতি এত বারে দুইবার টুক-টুক", fontSize = 14.sp, color = Ink)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.istiqamah.app.core.CounterCue.MARK_CHOICES.forEach { m ->
+                    val on = m in p.counterMarks
+                    FilterChip(selected = on, onClick = { p.counterMarks = if (on) p.counterMarks - m else p.counterMarks + m; v++ }, label = { Text("প্রতি ${Bn.num(m)}") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White))
+                }
+            }
+            Sub("মসজিদে থাকলে \"শুধু ভাইব্রেশন\" রাখুন। উস্তাদের আমলে প্রতিটা যিকিরে আলাদা নির্দেশও দেওয়া যায় — আমল বদলানোর পাতায়।")
             Spacer(Modifier.height(6.dp))
             Text("সকাল-সন্ধ্যার আযকার", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Emerald800)
             SwitchLine("সব আযকার প্রতিদিন", "বন্ধ থাকলে: মূল ৭–৮টা প্রতিদিন, বাকিগুলো থেকে দিনে ৩টা করে ঘুরে আসে — অল্প হলেও নিয়মিত", p.azkarAllDaily) { p.azkarAllDaily = it; changed() }
@@ -867,6 +888,7 @@ fun PathHubScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
     val Tile: @Composable (String, String, String) -> Unit = { title, sub, route -> PathTile(title, sub) { open(route) } }
 
     Page("আমার পথ", "অল্প হলেও নিয়মিত", onBack) {
+        Tile("🔍 অ্যাপে খুঁজুন", "যেকোনো আমল, যিকির, দোয়া বা পাতার নাম লিখে সরাসরি যান", "search")
         Tile("📖 এই সপ্তাহের কুরআনের পাঠ", lesson.title + if (lesson.key in p.qLessonsDone) " ✓" else "", "qlesson:${lesson.key}")
         val ap = AfterPrayer.summary(today, dhikr)
         Tile(
@@ -880,6 +902,7 @@ fun PathHubScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         val sf = com.istiqamah.app.core.SurahFazail.ALL.count { com.istiqamah.app.core.SurahFazail.key(today, it) in dhikr }
         val tuStreak = com.istiqamah.app.core.TakbirUla.streak(today, Engine.windows(ctx, today)?.let { AfterPrayer.currentPrayer(Engine.now(ctx), it) }, p.takbirDone)
         Tile("🕌 তাকবিরে উলা — ৪০ দিন", if (tuStreak == 0) "জামাতের প্রথম তাকবির — দুটি মুক্তির ফজিলত" else "চলমান ধারা ${Bn.num(tuStreak / 5)} দিন · ${Bn.num(tuStreak)}/২০০ ওয়াক্ত", "takbir")
+        Tile("🕌 জুমার দ্বিতীয় খুতবা", "আরবি, উচ্চারণ ও অর্থ — খুতবা বুঝে শুনুন", "khutbah")
         Tile("🌙 সূরার ফজিলত", (if (today.dayOfWeek == DayOfWeek.FRIDAY) "আজ জুমা — সূরা কাহফ · " else "") + "বাকারার শেষ দুই আয়াত, কাহফের ১০ আয়াত" + if (sf > 0) " · আজ ${Bn.num(sf)}টি ✓" else "", "fazail")
         Tile("🫀 অন্তরের যত্ন", "মরিচা পরিষ্কারের দৈনিক তালিকা · আখিরাতের স্মরণ · কবর জিয়ারত · খাঁটি নিয়ত", "heart")
         Tile("🧳 সফর", if (p.travelOn) "সফরে আছেন — কসর চালু" else "কসরের নিয়ম, সফরের দোয়া, সুন্নত আমল", "travel")
@@ -921,12 +944,31 @@ internal fun TasbihCounter(
     LaunchedEffect(step, count) { kotlinx.coroutines.delay(400); saveProgress(step, count) }
     val latest by rememberUpdatedState(step to count)
     DisposableEffect(Unit) { onDispose { saveProgress(latest.first, latest.second) } }
+    // v0.26: চোখ না দেখেও টের পাওয়ার সংকেত — ভাইব্রেশন/শব্দ, মাঝের চিহ্ন, নিজের নির্দেশ
+    val ctx = LocalContext.current
+    val prefs = remember { com.istiqamah.app.data.Prefs(ctx) }
+    val marks = remember { prefs.counterMarks }
+    val doneSig = remember { prefs.counterDoneSignal }
+    var cueMsg by remember { mutableStateOf<String?>(null) }
     fun add(n: Int) {
         if (done) return
         val cur = steps[step]
+        val before = count
         count = minOf(cur.count, count + n)
+        // +১০ চাপলে মাঝের সংখ্যাগুলোও পার হতে পারে — শেষ সংখ্যাটাই দেখি
+        val sig = com.istiqamah.app.core.CounterCue.after(cur, count, step == steps.lastIndex, marks)
+            ?: if (n > 1) (before + 1..count).firstNotNullOfOrNull { c -> com.istiqamah.app.core.CounterCue.after(cur, c, step == steps.lastIndex, marks) } else null
+        when (sig) {
+            com.istiqamah.app.core.CounterSignal.ALL_DONE, com.istiqamah.app.core.CounterSignal.STEP_DONE -> {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                CounterFeel.done(ctx, doneSig, all = sig == com.istiqamah.app.core.CounterSignal.ALL_DONE)
+                cueMsg = null
+            }
+            com.istiqamah.app.core.CounterSignal.CUE -> { CounterFeel.mark(ctx); cueMsg = cur.cue.ifBlank { "${Bn.num(count)} বার হলো" } }
+            com.istiqamah.app.core.CounterSignal.MARK -> CounterFeel.mark(ctx)
+            null -> Unit
+        }
         if (count >= cur.count) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             if (step < steps.lastIndex) { step++; count = 0 } else { done = true; saveProgress(step, count); onDone() }
         }
     }
@@ -948,9 +990,18 @@ internal fun TasbihCounter(
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                // v0.26: নিচ থেকে ভরাট — শুরুতে খালি, পূর্ণ হলে পুরো সবুজ
+                val fill by androidx.compose.animation.core.animateFloatAsState(
+                    (count.toFloat() / cur.count.coerceAtLeast(1)).coerceIn(0f, 1f), label = "fill")
                 Box(
                     // v0.25: আঙুল ছোঁয়ানোর মুহূর্তেই গোনা — একাধিক আঙুলে দ্রুত চাপলেও কোনোটা বাদ পড়ে না
-                    Modifier.size(170.dp).background(Emerald700, CircleShape)
+                    Modifier.size(170.dp).clip(CircleShape).background(Emerald50)
+                        .border(3.dp, Emerald700, CircleShape)
+                        .drawBehind {
+                            val h = size.height * fill
+                            drawRect(Emerald700, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h),
+                                size = androidx.compose.ui.geometry.Size(size.width, h))
+                        }
                         .semantics { role = androidx.compose.ui.semantics.Role.Button; onClick { addNow(1); true } }
                         .pointerInput(Unit) {
                             awaitPointerEventScope {
@@ -962,11 +1013,17 @@ internal fun TasbihCounter(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
+                    // লেখা মাঝখানে — ভরাট অর্ধেক পার হলে সাদা, নইলে গাঢ় সবুজ
+                    val onFill = fill >= 0.5f
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(Bn.num(count), fontSize = 46.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("/ ${Bn.num(cur.count)} · ট্যাপ করুন", fontSize = 13.sp, color = Color(0xFFD8EDE3))
+                        Text(Bn.num(count), fontSize = 46.sp, color = if (onFill) Color.White else Emerald800, fontWeight = FontWeight.Bold)
+                        Text("/ ${Bn.num(cur.count)} · ট্যাপ করুন", fontSize = 13.sp, color = if (onFill) Color(0xFFD8EDE3) else Muted)
                     }
                 }
+            }
+            cueMsg?.let { m ->
+                Text("🔔 $m", fontSize = 16.sp, color = Gold, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
             }
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -982,6 +1039,32 @@ internal fun TasbihCounter(
                     step = steps.lastIndex; count = steps.last().count; onProgress(step, count); done = true; onDone()
                 }, contentPadding = TightPad) { Text("হাতে গুনে পড়েছি ✓", color = Emerald800, maxLines = 1, softWrap = false) }
             }
+        }
+    }
+}
+
+
+/**
+ * v0.26: কাউন্টারের অনুভূতি — চোখ না দেখেও টের পাওয়া।
+ * মাঝের চিহ্ন: দুইবার ছোট টুক-টুক। ধাপ শেষ: একটা লম্বা। পুরো শেষ: লম্বা দুইবার (+ চাইলে ছোট শব্দ)।
+ */
+internal object CounterFeel {
+    private fun vibrate(ctx: android.content.Context, pattern: LongArray) = runCatching {
+        val v = if (android.os.Build.VERSION.SDK_INT >= 31)
+            (ctx.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
+        else @Suppress("DEPRECATION") (ctx.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator)
+        v.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+    }
+
+    fun mark(ctx: android.content.Context) { vibrate(ctx, longArrayOf(0, 40, 90, 40)) }
+
+    fun done(ctx: android.content.Context, mode: Int, all: Boolean) {
+        if (mode == 2) return
+        vibrate(ctx, if (all) longArrayOf(0, 350, 150, 350) else longArrayOf(0, 300))
+        if (mode == 1) runCatching {
+            val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 70)
+            tg.startTone(if (all) android.media.ToneGenerator.TONE_PROP_ACK else android.media.ToneGenerator.TONE_PROP_BEEP, 220)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tg.release() }, 400)
         }
     }
 }
