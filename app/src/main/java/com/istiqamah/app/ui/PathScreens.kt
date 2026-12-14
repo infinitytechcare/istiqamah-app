@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -415,7 +416,14 @@ fun DailyHelpersScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White))
                 }
             }
-            Sub("মসজিদে থাকলে \"শুধু ভাইব্রেশন\" রাখুন। উস্তাদের আমলে প্রতিটা যিকিরে আলাদা নির্দেশও দেওয়া যায় — আমল বদলানোর পাতায়।")
+            SwitchLine("অর্ধেক হলে জানাও", "যিকির যত বারেরই হোক — ১০০-তে ৫০, ২০০-তে ১০০ বারে দুইবার টুক-টুক", p.counterHalf) { p.counterHalf = it; v++ }
+            SwitchLine("প্রতি চাপে হালকা টিক", "প্রতিটা গোনা আঙুলে টের পাবেন", p.counterTapTick) { p.counterTapTick = it; v++ }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val tctx = LocalContext.current
+                TextButton(onClick = { CounterFeel.mark(tctx, if (p.counterDoneSignal == 2) 0 else p.counterDoneSignal) }) { Text("🔔 মাঝের সংকেত পরীক্ষা", color = Emerald700) }
+                TextButton(onClick = { CounterFeel.done(tctx, if (p.counterDoneSignal == 2) 0 else p.counterDoneSignal, all = true) }) { Text("✅ শেষের সংকেত পরীক্ষা", color = Emerald700) }
+            }
+            Sub("কিছু টের না পেলে: ফোনের ভাইব্রেশন চালু আছে কি না, আর শব্দের জন্য মিডিয়া ভলিউম বাড়ানো কি না দেখুন। মসজিদে থাকলে \"শুধু ভাইব্রেশন\" রাখুন। উস্তাদের আমলে প্রতিটা যিকিরে আলাদা নির্দেশও দেওয়া যায় — আমল বদলানোর পাতায়।")
             Spacer(Modifier.height(6.dp))
             Text("সকাল-সন্ধ্যার আযকার", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Emerald800)
             SwitchLine("সব আযকার প্রতিদিন", "বন্ধ থাকলে: মূল ৭–৮টা প্রতিদিন, বাকিগুলো থেকে দিনে ৩টা করে ঘুরে আসে — অল্প হলেও নিয়মিত", p.azkarAllDaily) { p.azkarAllDaily = it; changed() }
@@ -949,24 +957,37 @@ internal fun TasbihCounter(
     val prefs = remember { com.istiqamah.app.data.Prefs(ctx) }
     val marks = remember { prefs.counterMarks }
     val doneSig = remember { prefs.counterDoneSignal }
+    val half = remember { prefs.counterHalf }
+    val tapTick = remember { prefs.counterTapTick }
     var cueMsg by remember { mutableStateOf<String?>(null) }
+    // v0.27: পানির ফোঁটা আর ঢেউ — প্রতি চাপে ০→১ (দেড় সেকেন্ড), বিশ্রামে ১; ফোনে অ্যানিমেশন বন্ধ থাকলে চলে না
+    val splash = remember { androidx.compose.animation.core.Animatable(1f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val motionOk = remember {
+        runCatching { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f
+    }
     fun add(n: Int) {
         if (done) return
         val cur = steps[step]
         val before = count
         count = minOf(cur.count, count + n)
+        if (motionOk) scope.launch {
+            splash.snapTo(0f)
+            splash.animateTo(1f, androidx.compose.animation.core.tween(1500, easing = androidx.compose.animation.core.LinearEasing))
+        }
         // +১০ চাপলে মাঝের সংখ্যাগুলোও পার হতে পারে — শেষ সংখ্যাটাই দেখি
-        val sig = com.istiqamah.app.core.CounterCue.after(cur, count, step == steps.lastIndex, marks)
-            ?: if (n > 1) (before + 1..count).firstNotNullOfOrNull { c -> com.istiqamah.app.core.CounterCue.after(cur, c, step == steps.lastIndex, marks) } else null
+        val sig = com.istiqamah.app.core.CounterCue.after(cur, count, step == steps.lastIndex, marks, half)
+            ?: if (n > 1) (before + 1..count).firstNotNullOfOrNull { c -> com.istiqamah.app.core.CounterCue.after(cur, c, step == steps.lastIndex, marks, half) } else null
         when (sig) {
             com.istiqamah.app.core.CounterSignal.ALL_DONE, com.istiqamah.app.core.CounterSignal.STEP_DONE -> {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 CounterFeel.done(ctx, doneSig, all = sig == com.istiqamah.app.core.CounterSignal.ALL_DONE)
                 cueMsg = null
             }
-            com.istiqamah.app.core.CounterSignal.CUE -> { CounterFeel.mark(ctx); cueMsg = cur.cue.ifBlank { "${Bn.num(count)} বার হলো" } }
-            com.istiqamah.app.core.CounterSignal.MARK -> CounterFeel.mark(ctx)
-            null -> Unit
+            com.istiqamah.app.core.CounterSignal.CUE -> { CounterFeel.mark(ctx, doneSig); cueMsg = cur.cue.ifBlank { "${Bn.num(count)} বার হলো" } }
+            com.istiqamah.app.core.CounterSignal.HALF -> { CounterFeel.mark(ctx, doneSig); cueMsg = "অর্ধেক হলো — ${Bn.num(count)}/${Bn.num(cur.count)}" }
+            com.istiqamah.app.core.CounterSignal.MARK -> CounterFeel.mark(ctx, doneSig)
+            null -> if (tapTick && doneSig != 2) CounterFeel.tick(ctx)
         }
         if (count >= cur.count) {
             if (step < steps.lastIndex) { step++; count = 0 } else { done = true; saveProgress(step, count); onDone() }
@@ -997,11 +1018,7 @@ internal fun TasbihCounter(
                     // v0.25: আঙুল ছোঁয়ানোর মুহূর্তেই গোনা — একাধিক আঙুলে দ্রুত চাপলেও কোনোটা বাদ পড়ে না
                     Modifier.size(170.dp).clip(CircleShape).background(Emerald50)
                         .border(3.dp, Emerald700, CircleShape)
-                        .drawBehind {
-                            val h = size.height * fill
-                            drawRect(Emerald700, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h),
-                                size = androidx.compose.ui.geometry.Size(size.width, h))
-                        }
+                        .drawBehind { drawWater(fill, splash.value) }
                         .semantics { role = androidx.compose.ui.semantics.Role.Button; onClick { addNow(1); true } }
                         .pointerInput(Unit) {
                             awaitPointerEventScope {
@@ -1048,23 +1065,90 @@ internal fun TasbihCounter(
  * v0.26: কাউন্টারের অনুভূতি — চোখ না দেখেও টের পাওয়া।
  * মাঝের চিহ্ন: দুইবার ছোট টুক-টুক। ধাপ শেষ: একটা লম্বা। পুরো শেষ: লম্বা দুইবার (+ চাইলে ছোট শব্দ)।
  */
+/**
+ * v0.27: কাউন্টারের পানি — ওপর থেকে একটা ফোঁটা পড়ে, পানির ওপরটা একটু ঢেউ খেলে থেমে যায়।
+ * [fill] ০–১ ভরাট, [s] চাপের পরের সময় ০→১ (১ = স্থির)।
+ */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWater(fill: Float, s: Float) {
+    val w = size.width; val h = size.height
+    val surface = h * (1f - fill)
+    // ঢেউ: শুরুতে উঁচু, ধীরে মিলিয়ে যায়; ফোঁটা পড়ার পর (s > ০.২৫) শুরু
+    val wt = ((s - 0.25f) / 0.75f).coerceIn(0f, 1f)
+    val amp = if (s < 1f && s > 0.25f && fill > 0f && fill < 1f) 7.dp.toPx() * (1f - wt) * (1f - wt) else 0f
+    val phase = wt * 4f * Math.PI.toFloat()
+    if (fill > 0f) {
+        val path = androidx.compose.ui.graphics.Path()
+        path.moveTo(0f, h)
+        path.lineTo(0f, surface)
+        val steps = 24
+        for (i in 0..steps) {
+            val x = w * i / steps
+            val y = surface + amp * kotlin.math.sin(phase + x / w * 2f * Math.PI.toFloat())
+            path.lineTo(x, y)
+        }
+        path.lineTo(w, h)
+        path.close()
+        drawPath(path, Emerald700)
+    }
+    // ফোঁটা: প্রথম চতুর্থাংশে ওপর থেকে পানির ওপর পর্যন্ত, একটু ত্বরণে
+    if (s < 0.25f && fill < 1f) {
+        val t = s / 0.25f
+        val r = 7.dp.toPx()
+        val y = -r + (surface + r) * t * t
+        drawCircle(Emerald600, radius = r, center = androidx.compose.ui.geometry.Offset(w / 2f, y))
+    }
+}
+
 internal object CounterFeel {
-    private fun vibrate(ctx: android.content.Context, pattern: LongArray) = runCatching {
-        val v = if (android.os.Build.VERSION.SDK_INT >= 31)
+    /**
+     * v0.27: আগে কিছু ফোনে (বিশেষ করে Xiaomi/MIUI-তে "স্পর্শে কাঁপুনি" বন্ধ থাকলে) ভাইব্রেশন চুপ হয়ে যেত।
+     * এখন অ্যালার্ম-ধরনের ভাইব্রেশন — ফোনের স্পর্শ-সেটিং এটাকে থামায় না। শব্দ মিডিয়া ভলিউমে
+     * (নোটিফিকেশন ভলিউম অনেকের শূন্য থাকে)।
+     */
+    private fun vibrator(ctx: android.content.Context): android.os.Vibrator? = runCatching {
+        if (android.os.Build.VERSION.SDK_INT >= 31)
             (ctx.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
         else @Suppress("DEPRECATION") (ctx.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator)
-        v.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+    }.getOrNull()?.takeIf { it.hasVibrator() }
+
+    private fun play(ctx: android.content.Context, effect: android.os.VibrationEffect) = runCatching {
+        val v = vibrator(ctx) ?: return@runCatching
+        if (android.os.Build.VERSION.SDK_INT >= 33)
+            v.vibrate(effect, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_ALARM))
+        else @Suppress("DEPRECATION") v.vibrate(effect,
+            android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
     }
 
-    fun mark(ctx: android.content.Context) { vibrate(ctx, longArrayOf(0, 40, 90, 40)) }
+    private fun wave(ctx: android.content.Context, pattern: LongArray) {
+        val amps = IntArray(pattern.size) { if (it % 2 == 1) 255 else 0 }
+        val v = vibrator(ctx)
+        play(ctx, if (v?.hasAmplitudeControl() == true) android.os.VibrationEffect.createWaveform(pattern, amps, -1)
+            else android.os.VibrationEffect.createWaveform(pattern, -1))
+    }
+
+    private fun beep(tone: Int, ms: Int) = runCatching {
+        val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 85)
+        tg.startTone(tone, ms)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { tg.release() } }, ms + 200L)
+    }
+
+    /** প্রতি চাপে হালকা টিক */
+    fun tick(ctx: android.content.Context) {
+        if (android.os.Build.VERSION.SDK_INT >= 29) play(ctx, android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_TICK))
+        else play(ctx, android.os.VibrationEffect.createOneShot(15, 180))
+    }
+
+    /** মাঝের চিহ্ন / অর্ধেক / নিজের নির্দেশ: দুইবার টুক-টুক (+ চাইলে ছোট শব্দ) */
+    fun mark(ctx: android.content.Context, mode: Int = 0) {
+        if (mode == 2) return
+        wave(ctx, longArrayOf(0, 60, 110, 60))
+        if (mode == 1) beep(android.media.ToneGenerator.TONE_PROP_BEEP2, 150)
+    }
 
     fun done(ctx: android.content.Context, mode: Int, all: Boolean) {
         if (mode == 2) return
-        vibrate(ctx, if (all) longArrayOf(0, 350, 150, 350) else longArrayOf(0, 300))
-        if (mode == 1) runCatching {
-            val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 70)
-            tg.startTone(if (all) android.media.ToneGenerator.TONE_PROP_ACK else android.media.ToneGenerator.TONE_PROP_BEEP, 220)
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tg.release() }, 400)
-        }
+        wave(ctx, if (all) longArrayOf(0, 350, 150, 350) else longArrayOf(0, 300))
+        if (mode == 1) beep(if (all) android.media.ToneGenerator.TONE_PROP_ACK else android.media.ToneGenerator.TONE_PROP_BEEP, 250)
     }
 }

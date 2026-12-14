@@ -129,7 +129,7 @@ fun SettingsScreen(vm: AppVm, onOpenBattery: () -> Unit, requestUnlock: (() -> U
                 Item("লোকেশন", p.placeName) { dialog = "location" }
                 Item("হিসাব পদ্ধতি", p.method.bn) { dialog = "method" }
                 Item("আসরের মাযহাব", p.madhab.bn) { dialog = "madhab" }
-                Item("মসজিদের সময়ের সাথে মেলান", "প্রতি ওয়াক্তে মিনিট যোগ/বিয়োগ") { dialog = "adjust" }
+                Item("মসজিদের সময়ের সাথে মেলান", "প্রতি ওয়াক্তে ± মিনিট (ডাইনামিক) বা নির্দিষ্ট সময় (স্ট্যাটিক)") { open("mosquetimes") }
                 Item("হিজরি তারিখ সংশোধন", "${Bn.num(p.hijriAdjust)} দিন") { dialog = "hijri" }
             }
             Spacer(Modifier.height(12.dp))
@@ -216,7 +216,7 @@ fun SettingsScreen(vm: AppVm, onOpenBattery: () -> Unit, requestUnlock: (() -> U
             Spacer(Modifier.height(12.dp))
             SectionCard {
                 Title("সুন্নত দিনলিপি")
-                Text("নবী ﷺ ও সাহাবিদের দিনের ছন্দ — সময় প্রতিদিন নামাজের সময় থেকে হিসাব হয়।", fontSize = 13.sp, color = Muted, lineHeight = 19.sp)
+                Text("নবী করিম ﷺ ও সাহাবিদের দিনের ছন্দ — সময় প্রতিদিন নামাজের সময় থেকে হিসাব হয়।", fontSize = 13.sp, color = Muted, lineHeight = 19.sp)
                 val todayTimes = remember(vm.settingsVersion) {
                     val today = Engine.today(ctx)
                     Engine.windows(ctx, today)?.let { w ->
@@ -303,7 +303,6 @@ fun SettingsScreen(vm: AppVm, onOpenBattery: () -> Unit, requestUnlock: (() -> U
             "ayahTime" -> Choice("দৈনিক আয়াতের সময়", (5..22).map { Bn.time(LocalTime.of(it, 0)) }, (p.dailyAyahAt?.hour ?: 9) - 5, close) {
                 p.dailyAyahAt = LocalTime.of(it + 5, 0); vm.settingsChanged()
             }
-            "adjust" -> AdjustDialog(vm, close)
             "sound" -> Choice("নোটিফিকেশনের শব্দ", SoundMode.entries.map { it.bn }, p.soundMode.ordinal, close) {
                 val mode = SoundMode.entries[it]
                 if (mode == SoundMode.CUSTOM && p.customSound == null) {
@@ -366,39 +365,6 @@ private fun Choice(title: String, options: List<String>, selected: Int, onDismis
                     ) {
                         RadioButton(selected = i == selected, onClick = { onPick(i); onDismiss() })
                         Text(label, fontSize = 16.sp)
-                    }
-                }
-            }
-        },
-    )
-}
-
-@Composable
-private fun AdjustDialog(vm: AppVm, onDismiss: () -> Unit) {
-    val p = vm.prefs
-    var tick by remember { mutableStateOf(0) }
-    val ctx = LocalContext.current
-    AlertDialog(
-        onDismissRequest = { vm.settingsChanged(); onDismiss() },
-        confirmButton = { TextButton(onClick = { vm.settingsChanged(); onDismiss() }) { Text("সংরক্ষণ") } },
-        title = { Text("মিনিট যোগ/বিয়োগ") },
-        containerColor = Cream,
-        text = {
-            key(tick) {
-                val w = Engine.windows(ctx, Engine.today(ctx))
-                Column {
-                    Text("আপনার মসজিদের আজানের সময়ের সাথে মিলিয়ে নিন।", fontSize = 14.sp, color = Muted)
-                    Prayer.entries.forEach { pr ->
-                        val start = w?.firstOrNull { it.prayer == pr }?.start?.toLocalTime()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(pr.bn, fontSize = 16.sp)
-                                start?.let { Text(Bn.time(it), fontSize = 13.sp, color = Muted) }
-                            }
-                            TextButton(onClick = { p.setAdjust(pr, p.adjust(pr) - 1); tick++ }) { Text("−", fontSize = 20.sp) }
-                            Text(Bn.num(p.adjust(pr)), Modifier.width(36.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
-                            TextButton(onClick = { p.setAdjust(pr, p.adjust(pr) + 1); tick++ }) { Text("+", fontSize = 20.sp) }
-                        }
                     }
                 }
             }

@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -281,6 +282,9 @@ fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit, onWazifa: (() -> U
     val haptic = LocalHapticFeedback.current
     var finished by remember { mutableStateOf(false) }
     val counts = vm.azkarCounts
+    // v0.27: ১০-এর বেশি বারের যিকির বড় গোল কাউন্টারে — শেষ করে এই পাতারই একই জায়গায় ফেরা
+    var counting by remember { mutableStateOf<AzkarItem?>(null) }
+    var countingIndex by remember { mutableStateOf(0) }
     val frac = vm.azkarCompletion(set)
 
     Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()) {
@@ -303,7 +307,7 @@ fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit, onWazifa: (() -> U
             }
             itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
                 val c = counts[item.id] ?: 0
-                AzkarCard(item, c, onFull = {
+                AzkarCard(item, c, onCounter = { counting = item; countingIndex = index }, onFull = {
                     // v0.25: হাতে গুনে পড়া হয়ে গেলে এক ট্যাপে পুরো
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (vm.azkarTap(item, full = true)) finished = true
@@ -342,6 +346,37 @@ fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit, onWazifa: (() -> U
         }
     }
 
+    counting?.let { ci ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { counting = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Column(Modifier.fillMaxSize().background(Cream).padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(ci.titleBn, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald800, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { counting = null }) { Text("✕ ফিরে যান", color = Emerald700) }
+                }
+                Spacer(Modifier.height(8.dp))
+                TasbihCounter(
+                    steps = listOf(com.istiqamah.app.core.TasbihStep(if (ci.arabic.length <= 60) ci.arabic else "", ci.titleBn, ci.count)),
+                    doneTitle = "আলহামদুলিল্লাহ — ${Bn.num(ci.count)} বার হলো",
+                    alreadyDone = (counts[ci.id] ?: 0) >= ci.count,
+                    startCount = counts[ci.id] ?: 0,
+                    onProgress = { _, n -> if (vm.azkarTap(ci, to = n)) finished = true },
+                    onDone = {
+                        if (vm.azkarTap(ci, full = true)) finished = true
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        val next = countingIndex + 1
+                        counting = null
+                        if (next < items.size) scope.launch { listState.animateScrollToItem(next) }
+                    },
+                )
+                if (ci.arabic.length > 60) Text(ci.arabic, fontFamily = Amiri, fontSize = 20.sp, lineHeight = 38.sp, color = Emerald900,
+                    textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+            }
+        }
+    }
+
     if (finished) {
         AlertDialog(
             onDismissRequest = { finished = false; onBack() },
@@ -354,7 +389,7 @@ fun AzkarScreen(vm: AppVm, set: AzkarSet, onBack: () -> Unit, onWazifa: (() -> U
 }
 
 @Composable
-private fun AzkarCard(item: AzkarItem, count: Int, onFull: () -> Unit = {}, onTap: () -> Unit) {
+private fun AzkarCard(item: AzkarItem, count: Int, onCounter: () -> Unit = {}, onFull: () -> Unit = {}, onTap: () -> Unit) {
     val done = count >= item.count
     var showMeaning by remember { mutableStateOf(false) }
     Column(
@@ -372,7 +407,8 @@ private fun AzkarCard(item: AzkarItem, count: Int, onFull: () -> Unit = {}, onTa
                 if (!item.core) Text("অতিরিক্ত — দিনে দিনে ঘুরে আসে", fontSize = 11.sp, color = Gold)
             }
             Box(
-                Modifier.size(52.dp).background(if (done) StatusJamaah else Gold, CircleShape),
+                Modifier.size(52.dp).background(if (done) StatusJamaah else Gold, CircleShape)
+                    .then(if (!done && item.count > 10) Modifier.clip(CircleShape).clickable(onClick = onCounter) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -401,7 +437,8 @@ private fun AzkarCard(item: AzkarItem, count: Int, onFull: () -> Unit = {}, onTa
                 TextButton(onClick = { showMeaning = !showMeaning }) { Text(if (showMeaning) "অর্থ লুকান" else "অর্থ দেখুন") }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("কার্ডে ট্যাপ করে গুনুন", fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f))
+                Text(if (item.count > 10) "কার্ডে ট্যাপ বা" else "কার্ডে ট্যাপ করে গুনুন", fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f))
+                if (item.count > 10) TextButton(onClick = onCounter) { Text("⭕ কাউন্টারে", color = Emerald700, maxLines = 1, softWrap = false) }
                 if (item.count > 1) TextButton(onClick = onFull) { Text("পড়েছি ✓", color = Emerald700, maxLines = 1, softWrap = false) }
             }
         }

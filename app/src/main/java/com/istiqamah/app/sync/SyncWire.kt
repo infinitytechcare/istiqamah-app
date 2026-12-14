@@ -10,6 +10,7 @@ import com.istiqamah.app.core.JamaatSettings
 import com.istiqamah.app.core.LogEvent
 import com.istiqamah.app.core.Prayer
 import com.istiqamah.app.core.PrayerStatus
+import com.istiqamah.app.core.PrayerSettings
 import com.istiqamah.app.core.SyncCrypto
 import com.istiqamah.app.core.WorkSchedule
 import org.json.JSONArray
@@ -49,6 +50,8 @@ data class SyncedSettings(
     val homeDays: Set<LocalDate> = emptySet(),
     /** v0.19: যেখানে আছেন সেখানেই ডাক — ম্যাকে কাজ করলে ম্যাকে, নইলে ফোনে (একসাথে দুই জায়গায় নয়) */
     val route: Boolean = true,
+    /** v0.27: ওয়াক্ত শুরুর নির্দিষ্ট সময় (দিনের মিনিট, -1 = হিসাব) */
+    val fixed: List<Int> = PrayerSettings.NO_FIXED,
 )
 
 object SyncWire {
@@ -166,6 +169,7 @@ object SyncWire {
         .put("pausedFrom", s.pausedFrom?.toString() ?: JSONObject.NULL)
         .put("homeDays", JSONArray(s.homeDays.sorted().takeLast(14).map { it.toString() }))
         .put("route", s.route)
+        .put("fixed", JSONArray(s.fixed))
 
     fun parseSettings(o: JSONObject?): SyncedSettings? = o?.let {
         runCatching {
@@ -185,6 +189,7 @@ object SyncWire {
                 pausedFrom = if (o.isNull("pausedFrom")) null else runCatching { LocalDate.parse(o.getString("pausedFrom")) }.getOrNull(),
                 homeDays = o.optJSONArray("homeDays")?.let { a -> (0 until minOf(a.length(), 30)).mapNotNull { i -> runCatching { LocalDate.parse(a.getString(i)) }.getOrNull() }.toSet() } ?: emptySet(),
                 route = o.optBoolean("route", true),
+                fixed = PrayerSettings.cleanFixed(o.optJSONArray("fixed")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) } }),
             )
         }.getOrNull()
     }

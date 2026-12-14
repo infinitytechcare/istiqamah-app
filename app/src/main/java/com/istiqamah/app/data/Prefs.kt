@@ -69,8 +69,13 @@ class Prefs(context: Context) {
     fun adjust(p: Prayer): Int = sp.getInt("adj_${p.ordinal}", 0)
     fun setAdjust(p: Prayer, minutes: Int) = sp.edit().putInt("adj_${p.ordinal}", minutes.coerceIn(-30, 30)).apply()
 
+    /** v0.27: ওয়াক্ত শুরুর নির্দিষ্ট ঘড়ির সময় (দিনের মিনিট), null = হিসাবের সময় (+ যোগ-বিয়োগ) */
+    fun fixedStart(p: Prayer): Int? = sp.getInt("fix_${p.ordinal}", -1).takeIf { it >= 0 }
+    fun setFixedStart(p: Prayer, minuteOfDay: Int?) =
+        sp.edit().putInt("fix_${p.ordinal}", minuteOfDay?.coerceIn(0, 24 * 60 - 1) ?: -1).apply()
+
     val prayerSettings: PrayerSettings
-        get() = PrayerSettings(method, madhab, Prayer.entries.map { adjust(it) })
+        get() = PrayerSettings(method, madhab, Prayer.entries.map { adjust(it) }, Prayer.entries.map { fixedStart(it) ?: -1 })
 
     var hijriAdjust: Int
         get() = sp.getInt("hijri_adj", -1) // বাংলাদেশে সাধারণত উম্মুল কুরা থেকে ১ দিন পিছিয়ে
@@ -178,7 +183,24 @@ class Prefs(context: Context) {
             meds = if (medsOn) meds else emptyList(),
             akhirahWeekly = akhirahWeekly,
             rajabDua = rajabDua,
+            sunAt = if (sunOn) sunAt else null,
+            sunDays = sunDays,
         )
+
+    // ---------- v0.27: রোদ পোহানো ----------
+    /** -1 = এখনো বলেননি, 0 = রোদ আসে না, 1 = আসে */
+    var sunAtHome: Int
+        get() = sp.getInt("sun_home", -1)
+        set(v) = sp.edit().putInt("sun_home", v).apply()
+    var sunOn: Boolean
+        get() = sp.getBoolean("sun_on", false)
+        set(v) = sp.edit().putBoolean("sun_on", v).apply()
+    var sunAt: LocalTime
+        get() = LocalTime.of(sp.getInt("sun_h", 10), sp.getInt("sun_m", 0))
+        set(v) = sp.edit().putInt("sun_h", v.hour).putInt("sun_m", v.minute).apply()
+    var sunDays: Set<java.time.DayOfWeek>
+        get() = com.istiqamah.app.core.SunCare.decodeDays(sp.getString("sun_days", null))
+        set(v) = sp.edit().putString("sun_days", com.istiqamah.app.core.SunCare.encodeDays(v)).apply()
 
     // ---------- v0.25: ওষুধ — শুধু এই ফোনে, কখনো সিঙ্ক নয় ----------
     var medsOn: Boolean
@@ -1114,6 +1136,14 @@ class Prefs(context: Context) {
     var counterDoneSignal: Int
         get() = sp.getInt("ctr_done_sig", 0)
         set(v) = sp.edit().putInt("ctr_done_sig", v).apply()
+    /** v0.27: অর্ধেক হলে সংকেত */
+    var counterHalf: Boolean
+        get() = sp.getBoolean("ctr_half", true)
+        set(v) = sp.edit().putBoolean("ctr_half", v).apply()
+    /** v0.27: প্রতি চাপে হালকা টিক */
+    var counterTapTick: Boolean
+        get() = sp.getBoolean("ctr_tick", false)
+        set(v) = sp.edit().putBoolean("ctr_tick", v).apply()
     /** মাঝের চিহ্ন — প্রতি এত বারে ছোট দুই টুক ভাইব্রেশন */
     var counterMarks: Set<Int>
         get() = sp.getString("ctr_marks", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()

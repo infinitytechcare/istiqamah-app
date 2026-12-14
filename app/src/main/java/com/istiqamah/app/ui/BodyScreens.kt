@@ -72,6 +72,8 @@ fun BodyScreen(vm: AppVm, onBack: () -> Unit) {
             Text("নিয়ত: ${Body.NIYYAH}", fontSize = 14.sp, color = Ink)
         }
         Spacer(Modifier.height(12.dp))
+        SunCard(vm, version) { version++ }
+        Spacer(Modifier.height(12.dp))
 
         // আজ
         SectionCard {
@@ -167,5 +169,48 @@ fun BodyScreen(vm: AppVm, onBack: () -> Unit) {
             Text("দলিলগুলো আলেমের রিভিউয়ের তালিকায় আছে।", fontSize = 12.sp, color = Muted)
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+
+/** v0.27: রোদ পোহানো — বাসায় রোদ না এলে নির্দিষ্ট সময়ে মনে করানো */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SunCard(vm: AppVm, version: Int, changed: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val p = vm.prefs
+    @Suppress("UNUSED_VARIABLE") val v = version
+    val home = p.sunAtHome
+    val chip = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White)
+    SectionCard {
+        Text("☀️ রোদ পোহানো", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+        Text(com.istiqamah.app.core.SunCare.QUESTION, fontSize = 15.sp, color = Ink)
+        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = home == 1, onClick = { p.sunAtHome = 1; p.sunOn = false; changed(); vm.settingsChanged() }, label = { Text("হ্যাঁ, আসে") }, colors = chip)
+            FilterChip(selected = home == 0, onClick = { p.sunAtHome = 0; p.sunOn = true; changed(); vm.settingsChanged() }, label = { Text("না, আসে না") }, colors = chip)
+        }
+        if (home == 1) Text("আলহামদুলিল্লাহ — প্রতিদিন কিছুক্ষণ রোদে বসুন। চাইলে নিচে রিমাইন্ডারও চালু করতে পারেন।", fontSize = 13.sp, color = Muted)
+        if (home != -1) {
+            SwitchLine("রোদে যাওয়ার রিমাইন্ডার", "বাছাই করা সময়ে ছোট একটা নোটিফিকেশন — রোদের উপকার আর সুস্থতা নিয়ে সহিহ হাদিস", p.sunOn) {
+                p.sunOn = it; changed(); vm.settingsChanged()
+            }
+            if (p.sunOn) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("সময়: ${Bn.time(p.sunAt)}", fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { pickTime(ctx, p.sunAt) { t -> p.sunAt = t; changed(); vm.settingsChanged() } }) { Text("বদলান", color = Emerald700) }
+                }
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                    val names = listOf("সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র", "শনি", "রবি")
+                    java.time.DayOfWeek.entries.forEach { d ->
+                        val on = d in p.sunDays
+                        FilterChip(selected = on, onClick = {
+                            val n = if (on) p.sunDays - d else p.sunDays + d
+                            if (n.isNotEmpty()) { p.sunDays = n; changed(); vm.settingsChanged() }
+                        }, label = { Text(names[d.value - 1], fontSize = 13.sp) }, colors = chip)
+                    }
+                }
+            }
+        }
+        Text(com.istiqamah.app.core.SunCare.TIP, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
     }
 }

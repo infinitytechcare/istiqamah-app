@@ -54,7 +54,18 @@ data class PrayerSettings(
     val madhab: AsrMadhab = AsrMadhab.HANAFI,
     /** প্রতিটা ওয়াক্তে মিনিট যোগ/বিয়োগ (মসজিদের সময় বা ইহতিয়াতের জন্য)। ক্রম: Prayer.entries */
     val adjustMinutes: List<Int> = listOf(0, 0, 0, 0, 0),
-)
+    /**
+     * v0.27: মসজিদের ক্যালেন্ডার মেনে নির্দিষ্ট ঘড়ির সময় (দিনের মিনিট, -1 = হিসাবের সময়)।
+     * নিরাপত্তা: আসল ওয়াক্তের আগে কখনো নয়, পরের ওয়াক্তের পরেও নয় — তখন হিসাবের সময়ই থাকে।
+     */
+    val fixedMinutes: List<Int> = NO_FIXED,
+) {
+    companion object {
+        val NO_FIXED = listOf(-1, -1, -1, -1, -1)
+        fun cleanFixed(l: List<Int>?): List<Int> =
+            l?.takeIf { it.size == 5 }?.map { if (it in 0 until 24 * 60) it else -1 } ?: NO_FIXED
+    }
+}
 
 /** একটা ওয়াক্তের শুরু ও শেষ। */
 data class PrayerWindow(val prayer: Prayer, val start: ZonedDateTime, val end: ZonedDateTime) {
@@ -133,7 +144,7 @@ object PrayerTimesCalculator {
             return start.plusMinutes(minutes)
         }
         val a = s.adjustMinutes
-        return DayTimes(
+        val dyn = DayTimes(
             date = date,
             fajr = at(fajr, a[0]),
             sunrise = at(sunrise, 0, roundUp = false),
@@ -142,6 +153,27 @@ object PrayerTimesCalculator {
             maghrib = at(sunset, a[3]),
             isha = at(isha, a[4]),
         )
+        val f = s.fixedMinutes
+        if (f.none { it >= 0 }) return dyn
+        // আসল (যোগ-বিয়োগ ছাড়া) শুরু — নির্দিষ্ট সময় এর আগে হলে মানা যাবে না
+        val base = listOf(at(fajr, 0), at(dhuhr, DHUHR_SAFETY_MIN), at(asr, 0), at(sunset, 0), at(isha, 0))
+        val ends = listOf(dyn.sunrise, dyn.asr, dyn.maghrib, dyn.isha, start.plusDays(1))
+        fun pick(i: Int, d: ZonedDateTime): ZonedDateTime {
+            val m = f.getOrElse(i) { -1 }
+            if (m < 0) return d
+            val t = start.plusMinutes(m.toLong())
+            return if (!t.isBefore(base[i]) && t.isBefore(ends[i])) t else d
+        }
+        return dyn.copy(fajr = pick(0, dyn.fajr), dhuhr = pick(1, dyn.dhuhr), asr = pick(2, dyn.asr),
+            maghrib = pick(3, dyn.maghrib), isha = pick(4, dyn.isha))
+    }
+
+    /** v0.27: নির্দিষ্ট সময়টা আজ মানা যাচ্ছে কি না (আসল ওয়াক্তের আগে পড়ে গেলে false) — সতর্কবার্তার জন্য */
+    fun fixedRejected(date: LocalDate, loc: Location, s: PrayerSettings, p: Prayer): Boolean {
+        val m = s.fixedMinutes.getOrElse(p.ordinal) { -1 }
+        if (m < 0) return false
+        val got = compute(date, loc, s).start(p)
+        return got != date.atStartOfDay(loc.zone).plusMinutes(m.toLong())
     }
 
     /**

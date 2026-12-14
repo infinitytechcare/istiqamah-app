@@ -113,19 +113,23 @@ data class TasbihStep(val arabic: String, val bn: String, val count: Int, val cu
  * v0.26: চোখ না দেখেও টের পাওয়ার সংকেত।
  * STEP_DONE = একটা ধাপ শেষ, ALL_DONE = পুরো আমল শেষ, CUE = নিজের লেখা নির্দেশ, MARK = মাঝের চিহ্ন (৩৩/৫০/১০০…)।
  */
-enum class CounterSignal { STEP_DONE, ALL_DONE, CUE, MARK }
+enum class CounterSignal { STEP_DONE, ALL_DONE, CUE, MARK, HALF }
 
 object CounterCue {
     /** সেটিংসে বাছাইয়ের জন্য মাঝের চিহ্ন */
     val MARK_CHOICES = listOf(10, 33, 50, 100)
 
+    fun halfOf(total: Int): Int = (total + 1) / 2
+
     /**
      * এক ট্যাপের পর কোন সংকেত — [count] নতুন সংখ্যা (এই ধাপে), [lastStep] শেষ ধাপ কিনা।
      * অগ্রাধিকার: শেষ > ধাপ শেষ > নিজের নির্দেশ > মাঝের চিহ্ন।
      */
-    fun after(step: TasbihStep, count: Int, lastStep: Boolean, marks: Set<Int>): CounterSignal? = when {
+    fun after(step: TasbihStep, count: Int, lastStep: Boolean, marks: Set<Int>, half: Boolean = false): CounterSignal? = when {
         count >= step.count -> if (lastStep) CounterSignal.ALL_DONE else CounterSignal.STEP_DONE
         step.cueEvery > 0 && count > 0 && count % step.cueEvery == 0 -> CounterSignal.CUE
+        // v0.27: অর্ধেক — যত বারেরই হোক (১০-এর কম হলে নয়, বিজোড় হলে ওপরের দিকে: ৩৩ → ১৭)
+        half && step.count >= 10 && count == halfOf(step.count) -> CounterSignal.HALF
         count > 0 && marks.any { it > 0 && count % it == 0 } -> CounterSignal.MARK
         else -> null
     }
@@ -186,7 +190,7 @@ object Dhikr {
             Proof("যে প্রতি ফরজ নামাজের পর আয়াতুল কুরসি পড়ে, মৃত্যু ছাড়া তার জান্নাতে যাওয়ার আর কোনো বাধা নেই।", "সুনানে নাসায়ি আল-কুবরা (ইবনে হিব্বান ও আলবানি: সহিহ)"),
         ),
         DhikrSet.SLEEP to listOf(
-            Proof("ঘুমের সময় ৩৩ বার সুবহানাল্লাহ, ৩৩ বার আলহামদুলিল্লাহ, ৩৪ বার আল্লাহু আকবার — নবী ﷺ ফাতিমা ও আলী (রা.)-কে শিখিয়ে বলেছেন, এটা তোমাদের জন্য খাদেমের চেয়ে উত্তম।", "সহিহ বুখারি ৩৭০৫, সহিহ মুসলিম ২৭২৭"),
+            Proof("ঘুমের সময় ৩৩ বার সুবহানাল্লাহ, ৩৩ বার আলহামদুলিল্লাহ, ৩৪ বার আল্লাহু আকবার — নবী করিম ﷺ ফাতিমা ও আলী (রা.)-কে শিখিয়ে বলেছেন, এটা তোমাদের জন্য খাদেমের চেয়ে উত্তম।", "সহিহ বুখারি ৩৭০৫, সহিহ মুসলিম ২৭২৭"),
             Proof("ঘুমের আগে আয়াতুল কুরসি পড়লে সকাল পর্যন্ত আল্লাহর পক্ষ থেকে একজন পাহারাদার থাকে, শয়তান কাছে আসে না।", "সহিহ বুখারি ২৩১১"),
         ),
         DhikrSet.DUROOD_80 to listOf(

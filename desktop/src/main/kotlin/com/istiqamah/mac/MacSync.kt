@@ -71,7 +71,7 @@ class SyncServer(
 
 /** ফোনের সেটিংস বসানো — শুধু নামাজের সময় ও ডাকের অংশ; ম্যাকের নিজের পছন্দ (জানালা, শব্দ, লগইন) থাকে */
 fun MacSettings.withPhone(p: com.istiqamah.app.sync.SyncedSettings): MacSettings = copy(
-    city = p.city.ifBlank { city }, lat = p.lat, lng = p.lng, method = p.method, madhab = p.madhab, adjust = p.adjust,
+    city = p.city.ifBlank { city }, lat = p.lat, lng = p.lng, method = p.method, madhab = p.madhab, adjust = p.adjust, fixed = p.fixed,
     gender = p.gender, intensity = p.intensity, jamaat = p.jamaat, work = p.work, pausedFrom = p.pausedFrom,
     homeDays = p.homeDays, route = p.route,
 )

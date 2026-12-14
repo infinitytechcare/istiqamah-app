@@ -41,6 +41,8 @@ data class MacSettings(
     val method: CalcMethod = CalcMethod.KARACHI,
     val madhab: AsrMadhab = AsrMadhab.HANAFI,
     val adjust: List<Int> = listOf(0, 0, 0, 0, 0),
+    /** v0.27: ফোন থেকে আসা ওয়াক্ত শুরুর নির্দিষ্ট সময় (দিনের মিনিট, -1 = হিসাব) */
+    val fixed: List<Int> = PrayerSettings.NO_FIXED,
     val gender: Gender = Gender.UNSET,
     val jamaat: JamaatSettings = JamaatSettings(),
     val work: WorkSchedule = WorkSchedule(),
@@ -99,7 +101,7 @@ object MacEngine {
     /** গতকাল, আজ ও আগামীকালের ওয়াক্ত-সীমা (মাঝরাতের পরেও গতকালের ইশা চলে) */
     fun windowsByDate(s: MacSettings, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Map<LocalDate, List<PrayerWindow>> {
         val loc = location(s, zone)
-        val ps = PrayerSettings(s.method, s.madhab, s.adjust)
+        val ps = PrayerSettings(s.method, s.madhab, s.adjust, s.fixed)
         val days = (-1..2).map { today.plusDays(it.toLong()) }.associateWith { PrayerTimesCalculator.compute(it, loc, ps) }
         return (-1..1).map { today.plusDays(it.toLong()) }.associateWith { d ->
             PrayerTimesCalculator.windows(days.getValue(d), days.getValue(d.plusDays(1)))

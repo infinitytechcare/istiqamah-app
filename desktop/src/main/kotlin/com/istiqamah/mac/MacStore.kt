@@ -132,6 +132,7 @@ class MacStore(private val dir: File = defaultDir()) {
             .put("city", s.city).put("lat", s.lat).put("lng", s.lng)
             .put("method", s.method.name).put("madhab", s.madhab.name)
             .put("adjust", JSONArray(s.adjust))
+            .put("fixed", JSONArray(s.fixed))
             .put("gender", s.gender.code)
             .put("intensity", s.intensity.code)
             .put("jamaat", SyncWire.jamaatJson(s.jamaat))
@@ -161,6 +162,7 @@ class MacStore(private val dir: File = defaultDir()) {
                 method = runCatching { CalcMethod.valueOf(o.getString("method")) }.getOrDefault(d.method),
                 madhab = runCatching { AsrMadhab.valueOf(o.getString("madhab")) }.getOrDefault(d.madhab),
                 adjust = adj,
+                fixed = com.istiqamah.app.core.PrayerSettings.cleanFixed(o.optJSONArray("fixed")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) } }),
                 gender = Gender.entries.firstOrNull { it.code == o.optInt("gender", 0) } ?: Gender.UNSET,
                 intensity = Intensity.fromCode(o.optInt("intensity", d.intensity.code)),
                 jamaat = if (j == null) d.jamaat else SyncWire.parseJamaat(j, d.jamaat),

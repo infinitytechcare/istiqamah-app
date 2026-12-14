@@ -116,7 +116,7 @@ fun ForbiddenScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         SectionCard {
             H("দলিল")
-            ProofLine(com.istiqamah.app.core.Dhikr.Proof("তিন সময়ে নবী ﷺ আমাদের নামাজ পড়তে ও মৃতদের দাফন করতে নিষেধ করতেন: সূর্য ওঠার সময় যতক্ষণ না উঁচু হয়, ঠিক দুপুরে যতক্ষণ না হেলে পড়ে, আর ডোবার সময় যতক্ষণ না ডুবে যায়।", "সহিহ মুসলিম ৮৩১ — উকবা ইবনে আমির (রা.)"))
+            ProofLine(com.istiqamah.app.core.Dhikr.Proof("তিন সময়ে নবী করিম ﷺ আমাদের নামাজ পড়তে ও মৃতদের দাফন করতে নিষেধ করতেন: সূর্য ওঠার সময় যতক্ষণ না উঁচু হয়, ঠিক দুপুরে যতক্ষণ না হেলে পড়ে, আর ডোবার সময় যতক্ষণ না ডুবে যায়।", "সহিহ মুসলিম ৮৩১ — উকবা ইবনে আমির (রা.)"))
             ProofLine(com.istiqamah.app.core.Dhikr.Proof("ফজর পড়ে সূর্য উঠে উঁচু হওয়া পর্যন্ত নামাজ থেকে বিরত থাকো — কারণ তা শয়তানের দুই শিংয়ের মাঝে ওঠে, আর তখন কাফিররা সূর্যকে সিজদা করে।", "সহিহ মুসলিম ৮৩২ — আমর ইবনে আবাসা (রা.)"))
             ProofLine(com.istiqamah.app.core.Dhikr.Proof("ফজরের পর সূর্য ওঠা পর্যন্ত আর আসরের পর সূর্য ডোবা পর্যন্ত কোনো নামাজ নেই।", "সহিহ বুখারি ৫৮৬"))
             ProofLine(com.istiqamah.app.core.Dhikr.Proof("যে ফজর জামাতে পড়ে সূর্য ওঠা পর্যন্ত বসে আল্লাহর যিকির করে, তারপর দুই রাকাত পড়ে — তার জন্য পূর্ণ হজ ও উমরার সওয়াব।", "জামে তিরমিযি ৫৮৬ — আলবানি হাসান বলেছেন, কেউ কেউ দুর্বল", weak = true))
@@ -161,7 +161,7 @@ fun TravelScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         SectionCard {
-            H("নবী ﷺ ও সাহাবিদের সফরের সুন্নত")
+            H("নবী করিম ﷺ ও সাহাবিদের সফরের সুন্নত")
             Safar.SUNNAH.forEach { Text("• $it", fontSize = 15.sp, color = Ink, lineHeight = 23.sp, modifier = Modifier.padding(vertical = 2.dp)) }
         }
         Spacer(Modifier.height(10.dp))
@@ -438,5 +438,70 @@ fun SearchScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+// ---------- v0.27: মসজিদের নিয়মে ওয়াক্তের সময় ----------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MosqueTimesScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val p = vm.prefs
+    var tick by remember { mutableIntStateOf(0) }
+    val done = { tick++; vm.settingsChanged() }
+    Page("🕌 মসজিদের সময়ের সাথে মেলান", "প্রতি ওয়াক্তে হিসাবের সময় ± মিনিট, অথবা নির্দিষ্ট ঘড়ির সময়", { vm.settingsChanged(); onBack() }) {
+        @Suppress("UNUSED_VARIABLE") val t = tick
+        val today = Engine.today(ctx)
+        val w = Engine.windows(ctx, today)
+        val loc = p.location
+        com.istiqamah.app.core.Prayer.entries.forEach { pr ->
+            val fixed = p.fixedStart(pr)
+            val start = w?.firstOrNull { it.prayer == pr }?.start?.toLocalTime()
+            val rejected = loc != null && com.istiqamah.app.core.PrayerTimesCalculator.fixedRejected(today, loc, p.prayerSettings, pr)
+            SectionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(pr.bn, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Emerald800, modifier = Modifier.weight(1f))
+                    start?.let { Text("আজ শুরু ${Bn.time(it)}", fontSize = 14.sp, color = Muted) }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = fixed == null, onClick = { p.setFixedStart(pr, null); done() },
+                        label = { Text("ডাইনামিক — হিসাব ± মিনিট") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White))
+                    FilterChip(selected = fixed != null, onClick = {
+                        val cur = fixed?.let { LocalTime.of(it / 60, it % 60) } ?: start ?: LocalTime.NOON
+                        pickTime(ctx, cur) { lt -> p.setFixedStart(pr, lt.hour * 60 + lt.minute); done() }
+                    }, label = { Text("স্ট্যাটিক — নির্দিষ্ট সময়") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White))
+                }
+                if (fixed == null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("হিসাবের সময়ের সাথে", fontSize = 14.sp, color = Muted, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { p.setAdjust(pr, p.adjust(pr) - 1); done() }) { Text("−", fontSize = 20.sp) }
+                        Text("${if (p.adjust(pr) > 0) "+" else ""}${Bn.num(p.adjust(pr))} মি.", Modifier.width(64.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { p.setAdjust(pr, p.adjust(pr) + 1); done() }) { Text("+", fontSize = 20.sp) }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("প্রতিদিন ${Bn.time(LocalTime.of(fixed / 60, fixed % 60))}", fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { pickTime(ctx, LocalTime.of(fixed / 60, fixed % 60)) { lt -> p.setFixedStart(pr, lt.hour * 60 + lt.minute); done() } }) {
+                            Text("বদলান", color = Emerald700)
+                        }
+                    }
+                    if (rejected) Text(
+                        "⚠️ আজ এই সময়টা আসল ওয়াক্ত শুরুর আগে (বা পরের ওয়াক্তে) পড়ছে, তাই হিসাবের সময় ধরা হলো — ওয়াক্তের আগে নামাজ হয় না। মসজিদের নতুন সময় দেখে বদলে নিন।",
+                        fontSize = 13.sp, color = Color(0xFF8A5A00),
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        Text(
+            "ডাইনামিক: সূর্যের হিসাবের সাথে প্রতিদিন নিজে থেকে সরে। স্ট্যাটিক: মসজিদের ক্যালেন্ডারের মতো একই সময় — কিন্তু আসল ওয়াক্তের আগে কখনো ডাকবে না। " +
+                "রিমাইন্ডার, পুরো পর্দার ডাক, নিষিদ্ধ সময় আর ম্যাক — সব এই সময় মেনে চলে।",
+            fontSize = 13.sp, color = Muted,
+        )
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = { open("jamaat") }) { Text("জামাতের সময় (নির্দিষ্ট / ওয়াক্তের এত মিনিট পরে) ঠিক করুন ›", color = Emerald700) }
     }
 }

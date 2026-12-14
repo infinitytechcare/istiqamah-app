@@ -121,6 +121,7 @@ fun App(
         r == "forbidden" -> ForbiddenScreen(vm, open, back)
         r == "khutbah" -> KhutbahScreen(vm, open, back)
         r == "search" -> SearchScreen(vm, open, back)
+        r == "mosquetimes" -> MosqueTimesScreen(vm, open, back)
         r == "travel" -> TravelScreen(vm, open, back)
         r == "meds" -> MedicineScreen(vm, open, back)
         r == "heart" -> HeartScreen(vm, open, back)

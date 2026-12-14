@@ -218,7 +218,7 @@ fun GhuslScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         SectionCard {
-            H("দলিল — নবী ﷺ ও সাহাবিরা কী করতেন")
+            H("দলিল — নবী করিম ﷺ ও সাহাবিরা কী করতেন")
             Ghusl.PROOFS.forEach { ProofLine(it) }
         }
         if (on) {
@@ -348,7 +348,7 @@ fun GuideScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: () -> Un
         }
         Spacer(Modifier.height(10.dp))
         SectionCard {
-            H("নবী ﷺ ও সাহাবিদের জীবনে")
+            H("নবী করিম ﷺ ও সাহাবিদের জীবনে")
             ProofLine(g.example)
         }
         Spacer(Modifier.height(10.dp))

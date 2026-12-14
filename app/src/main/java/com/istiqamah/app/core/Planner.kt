@@ -181,7 +181,11 @@ enum class NotifKind(val isPrayer: Boolean, val priority: Int) {
     /** ওষুধ — স্লট = দিনের কোন বেলা */
     MEDICINE(false, 3),
     /** সপ্তাহে একবার আখিরাতের স্মরণ */
-    AKHIRAH_WEEKLY(false, 1);
+    AKHIRAH_WEEKLY(false, 1),
+
+    // ---- v0.27 ----
+    /** রোদ পোহানো (যাদের বাসায় রোদ আসে না) */
+    SUN(false, 1);
 
     val isHomeNudge: Boolean get() = this == HOME_NUDGE_1 || this == HOME_NUDGE_2 || this == HOME_NUDGE_3
 
@@ -283,6 +287,9 @@ data class ExtraReminders(
     val ishraqMin: Int = 23,
     /** v0.25: নিষিদ্ধ সময়ের ডাক — যাওয়াল ও সূর্যাস্তের আগে কত মিনিট; 0 = বন্ধ */
     val forbiddenMin: Int = 0,
+    /** v0.27: রোদ পোহানোর ডাক (null = বন্ধ) আর কোন দিনগুলো */
+    val sunAt: LocalTime? = null,
+    val sunDays: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
 )
 
 data class PlannerInput(
@@ -528,6 +535,8 @@ object Planner {
             out += PlannedNotif(date, null, NotifKind.AKHIRAH_WEEKLY, minOf(isha.start.plusMinutes(45), isha.end.minusMinutes(20)))
         if (ex.rajabDua && RajabDua.isDue(input.hijri[date]))
             out += PlannedNotif(date, null, NotifKind.AKHIRAH_WEEKLY, w.getValue(Prayer.ASR).start.plusMinutes(30), slot = 1)
+        if (ex.sunAt != null && date.dayOfWeek in ex.sunDays)
+            out += PlannedNotif(date, null, NotifKind.SUN, date.atTime(ex.sunAt).atZone(zone))
         return out
     }
 

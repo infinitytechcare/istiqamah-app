@@ -73,6 +73,14 @@ class ScreenShotTest {
     @Test fun heart() = shot("heart") { HeartScreen(vm, noop) {} }
     @Test fun khutbah() = shot("khutbah") { KhutbahScreen(vm, noop) {} }
     @Test fun search() = shot("search") { SearchScreen(vm, noop) {} }
+    @Test fun mosqueTimes() {
+        vm.prefs.setFixedStart(com.istiqamah.app.core.Prayer.ASR, 15 * 60 + 45)
+        shot("mosque-times") { MosqueTimesScreen(vm, noop) {} }
+    }
+    @Test fun bodySun() {
+        vm.prefs.sunAtHome = 0; vm.prefs.sunOn = true
+        shot("body-sun") { BodyScreen(vm) {} }
+    }
     @Test fun guideList() = shot("guide") { GuideListScreen(vm, noop) {} }
     @Test fun guideJobless() = shot("guide-jobless") { GuideScreen(vm, "jobless", noop) {} }
 

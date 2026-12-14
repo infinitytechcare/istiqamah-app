@@ -173,6 +173,7 @@ object PhoneSync {
             work = hm.schedule, pausedFrom = p.pausedFrom,
             homeDays = p.overrides.filterValues { it == com.istiqamah.app.core.DayOverride.HOME }.keys,
             route = p.routeToActive,
+            fixed = ps.fixedMinutes,
         )
     }
 
