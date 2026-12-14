@@ -408,7 +408,7 @@ private fun AzkarCard(item: AzkarItem, count: Int, onCounter: () -> Unit = {}, o
             }
             Box(
                 Modifier.size(52.dp).background(if (done) StatusJamaah else Gold, CircleShape)
-                    .then(if (!done && item.count > 10) Modifier.clip(CircleShape).clickable(onClick = onCounter) else Modifier),
+                    .then(if (!done && item.count >= 10) Modifier.clip(CircleShape).clickable(onClick = onCounter) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -437,8 +437,8 @@ private fun AzkarCard(item: AzkarItem, count: Int, onCounter: () -> Unit = {}, o
                 TextButton(onClick = { showMeaning = !showMeaning }) { Text(if (showMeaning) "অর্থ লুকান" else "অর্থ দেখুন") }
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(if (item.count > 10) "কার্ডে ট্যাপ বা" else "কার্ডে ট্যাপ করে গুনুন", fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f))
-                if (item.count > 10) TextButton(onClick = onCounter) { Text("⭕ কাউন্টারে", color = Emerald700, maxLines = 1, softWrap = false) }
+                Text(if (item.count >= 10) "কার্ডে ট্যাপ বা" else "কার্ডে ট্যাপ করে গুনুন", fontSize = 11.sp, color = Muted, modifier = Modifier.weight(1f))
+                if (item.count >= 10) TextButton(onClick = onCounter) { Text("⭕ কাউন্টারে", color = Emerald700, maxLines = 1, softWrap = false) }
                 if (item.count > 1) TextButton(onClick = onFull) { Text("পড়েছি ✓", color = Emerald700, maxLines = 1, softWrap = false) }
             }
         }

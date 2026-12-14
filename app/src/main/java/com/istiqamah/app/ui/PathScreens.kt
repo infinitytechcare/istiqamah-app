@@ -973,7 +973,7 @@ internal fun TasbihCounter(
         count = minOf(cur.count, count + n)
         if (motionOk) scope.launch {
             splash.snapTo(0f)
-            splash.animateTo(1f, androidx.compose.animation.core.tween(1500, easing = androidx.compose.animation.core.LinearEasing))
+            splash.animateTo(1f, androidx.compose.animation.core.tween(1800, easing = androidx.compose.animation.core.LinearEasing))
         }
         // +১০ চাপলে মাঝের সংখ্যাগুলোও পার হতে পারে — শেষ সংখ্যাটাই দেখি
         val sig = com.istiqamah.app.core.CounterCue.after(cur, count, step == steps.lastIndex, marks, half)
@@ -1066,36 +1066,72 @@ internal fun TasbihCounter(
  * মাঝের চিহ্ন: দুইবার ছোট টুক-টুক। ধাপ শেষ: একটা লম্বা। পুরো শেষ: লম্বা দুইবার (+ চাইলে ছোট শব্দ)।
  */
 /**
- * v0.27: কাউন্টারের পানি — ওপর থেকে একটা ফোঁটা পড়ে, পানির ওপরটা একটু ঢেউ খেলে থেমে যায়।
- * [fill] ০–১ ভরাট, [s] চাপের পরের সময় ০→১ (১ = স্থির)।
+ * v0.27.2: কাউন্টারের পানি — ওপর থেকে একটা নীল বৃষ্টির ফোঁটা (💧-এর মতো) ধীরে পড়ে, পড়তে পড়তে একটু লম্বা হয়,
+ * পানিতে লাগলে ছোট ছিটে আর ঢেউ, তারপর থেমে যায়। [fill] ০–১ ভরাট, [s] চাপের পরের সময় ০→১ (১ = স্থির)।
  */
+private const val DROP_END = 0.38f
+
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWater(fill: Float, s: Float) {
     val w = size.width; val h = size.height
     val surface = h * (1f - fill)
-    // ঢেউ: শুরুতে উঁচু, ধীরে মিলিয়ে যায়; ফোঁটা পড়ার পর (s > ০.২৫) শুরু
-    val wt = ((s - 0.25f) / 0.75f).coerceIn(0f, 1f)
-    val amp = if (s < 1f && s > 0.25f && fill > 0f && fill < 1f) 7.dp.toPx() * (1f - wt) * (1f - wt) else 0f
-    val phase = wt * 4f * Math.PI.toFloat()
+    val pi = Math.PI.toFloat()
+    // ঢেউ: ফোঁটা পড়ার পর শুরু, উঁচু থেকে ধীরে মিলিয়ে যায়
+    val wt = ((s - DROP_END) / (1f - DROP_END)).coerceIn(0f, 1f)
+    val amp = if (s < 1f && s > DROP_END && fill > 0f && fill < 1f) 7.dp.toPx() * (1f - wt) * (1f - wt) else 0f
+    val phase = wt * 4f * pi
     if (fill > 0f) {
         val path = androidx.compose.ui.graphics.Path()
         path.moveTo(0f, h)
         path.lineTo(0f, surface)
-        val steps = 24
+        val steps = 28
         for (i in 0..steps) {
             val x = w * i / steps
-            val y = surface + amp * kotlin.math.sin(phase + x / w * 2f * Math.PI.toFloat())
+            // মাঝখান থেকে ঢেউ ছড়ায় — মাঝে বেশি, কিনারায় কম
+            val fromMid = kotlin.math.abs(x - w / 2f) / (w / 2f)
+            val y = surface + amp * (1f - 0.5f * fromMid) * kotlin.math.sin(phase - fromMid * 3f * pi)
             path.lineTo(x, y)
         }
         path.lineTo(w, h)
         path.close()
         drawPath(path, Emerald700)
     }
-    // ফোঁটা: প্রথম চতুর্থাংশে ওপর থেকে পানির ওপর পর্যন্ত, একটু ত্বরণে
-    if (s < 0.25f && fill < 1f) {
-        val t = s / 0.25f
-        val r = 7.dp.toPx()
-        val y = -r + (surface + r) * t * t
-        drawCircle(Emerald600, radius = r, center = androidx.compose.ui.geometry.Offset(w / 2f, y))
+    if (fill >= 1f || s >= 1f) return
+    val r = 8.dp.toPx()
+    val cx = w / 2f
+    if (s < DROP_END) {
+        // পড়া: ধীরে শুরু, শেষে একটু জোরে; পড়তে পড়তে লম্বা
+        val t = s / DROP_END
+        val stretch = 1f + 0.25f * t * t
+        val startY = minOf(r * 2.9f, surface) // শুরুতেই পুরো ফোঁটা দেখা যায়
+        val bottomY = startY + (surface - startY) * t * t
+        val rh = r * stretch
+        val tipY = bottomY - r * 2.9f * stretch
+        // 💧-এর মতো: ওপরে সরু চূড়া, নিচে গোল
+        val p = androidx.compose.ui.graphics.Path()
+        p.moveTo(cx, tipY)
+        p.cubicTo(cx + r * 0.2f, tipY + rh * 0.55f, cx + r, bottomY - r * 1.75f, cx + r, bottomY - r)
+        p.cubicTo(cx + r, bottomY - r * 0.45f, cx + r * 0.55f, bottomY, cx, bottomY)
+        p.cubicTo(cx - r * 0.55f, bottomY, cx - r, bottomY - r * 0.45f, cx - r, bottomY - r)
+        p.cubicTo(cx - r, bottomY - r * 1.75f, cx - r * 0.2f, tipY + rh * 0.55f, cx, tipY)
+        p.close()
+        drawPath(p, androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(Color(0xFFB9E6FF), Color(0xFF4FB3F0), Color(0xFF1E88D6)), startY = tipY, endY = bottomY))
+        // ছোট্ট ঝিলিক
+        drawOval(Color.White.copy(alpha = 0.75f),
+            topLeft = androidx.compose.ui.geometry.Offset(cx - r * 0.58f, bottomY - r * 1.35f),
+            size = androidx.compose.ui.geometry.Size(r * 0.32f, r * 0.6f))
+    } else if (s < DROP_END + 0.22f) {
+        // ছিটে: দুই পাশে দুটো ছোট্ট ফোঁটা লাফিয়ে উঠে নামে, আর একটা হালকা বৃত্ত
+        val k = (s - DROP_END) / 0.22f
+        val up = 4f * k * (1f - k)
+        val a = (1f - k).coerceIn(0f, 1f)
+        for (dir in listOf(-1f, 1f)) {
+            drawCircle(Color(0xFF4FB3F0).copy(alpha = a), radius = r * 0.32f,
+                center = androidx.compose.ui.geometry.Offset(cx + dir * r * (0.8f + 2.2f * k), surface - up * r * 2.2f))
+        }
+        drawCircle(Color.White.copy(alpha = 0.55f * a), radius = r * (0.6f + 2.4f * k),
+            center = androidx.compose.ui.geometry.Offset(cx, surface),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
     }
 }
 
