@@ -32,7 +32,12 @@ enum class JamaatMode(val code: Int, val bn: String) {
     OFF(0, "জামাতের রিমাইন্ডার নেই"),
     FIXED(1, "নির্দিষ্ট সময়ে"),
     AFTER_START(2, "ওয়াক্ত শুরুর পরে"),
-    BEFORE_END(3, "ওয়াক্ত শেষের আগে"); // ফজর: সূর্যোদয়ের X মিনিট আগে
+    BEFORE_END(3, "ওয়াক্ত শেষের আগে"), // ফজর: সূর্যোদয়ের X মিনিট আগে
+    /**
+     * v0.27.1: অটো — বাংলাদেশের সাধারণ মসজিদের সময় (ফজর সূর্যোদয়ের ৩০ মিনিট আগে, যোহর ১:৩০,
+     * আসর আযানের ২০, মাগরিব ৫, ইশা ৩০ মিনিট পরে)। [JamaatRule.minutes] = সেখান থেকে ± মিনিট (+ = পরে)।
+     */
+    AUTO(4, "অটো");
 
     companion object {
         fun fromCode(c: Int) = entries.firstOrNull { it.code == c } ?: OFF
@@ -40,6 +45,12 @@ enum class JamaatMode(val code: Int, val bn: String) {
 }
 
 data class JamaatRule(val mode: JamaatMode, val minutes: Int = 0, val fixed: LocalTime? = null) {
+    companion object {
+        const val AUTO_FAJR_BEFORE_SUNRISE = 30
+        val AUTO_DHUHR: LocalTime = LocalTime.of(13, 30)
+        val AUTO_AFTER = mapOf(Prayer.ASR to 20, Prayer.MAGHRIB to 5, Prayer.ISHA to 30)
+    }
+
     /** এই ওয়াক্তে জামাত কখন — ওয়াক্তের ভেতরে না পড়লে null */
     fun at(w: PrayerWindow): ZonedDateTime? {
         val t = when (mode) {
@@ -47,11 +58,23 @@ data class JamaatRule(val mode: JamaatMode, val minutes: Int = 0, val fixed: Loc
             JamaatMode.FIXED -> fixed?.let { w.start.toLocalDate().atTime(it).atZone(w.start.zone) } ?: return null
             JamaatMode.AFTER_START -> w.start.plusMinutes(minutes.toLong())
             JamaatMode.BEFORE_END -> w.end.minusMinutes(minutes.toLong())
+            JamaatMode.AUTO -> autoBase(w).plusMinutes(minutes.toLong())
         }
         return t.takeIf { !it.isBefore(w.start) && it.isBefore(w.end) }
     }
 
+    private fun autoBase(w: PrayerWindow): ZonedDateTime = when (w.prayer) {
+        Prayer.FAJR -> w.end.minusMinutes(AUTO_FAJR_BEFORE_SUNRISE.toLong())
+        Prayer.DHUHR -> w.start.toLocalDate().atTime(AUTO_DHUHR).atZone(w.start.zone)
+        else -> w.start.plusMinutes(AUTO_AFTER.getValue(w.prayer).toLong())
+    }
+
     fun describe(p: Prayer): String = when (mode) {
+        JamaatMode.AUTO -> "অটো · " + when (p) {
+            Prayer.FAJR -> "সূর্যোদয়ের ${Bn.num(AUTO_FAJR_BEFORE_SUNRISE - minutes)} মিনিট আগে"
+            Prayer.DHUHR -> Bn.time(AUTO_DHUHR.plusMinutes(minutes.toLong()))
+            else -> "আযানের ${Bn.num(AUTO_AFTER.getValue(p) + minutes)} মিনিট পরে"
+        }
         JamaatMode.OFF -> "বন্ধ"
         JamaatMode.FIXED -> fixed?.let { Bn.time(it) } ?: "সময় দেওয়া হয়নি"
         JamaatMode.AFTER_START -> "আযানের ${Bn.num(minutes)} মিনিট পরে"
@@ -75,13 +98,8 @@ data class JamaatSettings(
     fun lead(p: Prayer): Int = leads[p] ?: leadMin
 
     companion object {
-        val DEFAULT_RULES = mapOf(
-            Prayer.FAJR to JamaatRule(JamaatMode.BEFORE_END, 40),
-            Prayer.DHUHR to JamaatRule(JamaatMode.FIXED, fixed = LocalTime.of(13, 30)),
-            Prayer.ASR to JamaatRule(JamaatMode.AFTER_START, 20),
-            Prayer.MAGHRIB to JamaatRule(JamaatMode.AFTER_START, 5),
-            Prayer.ISHA to JamaatRule(JamaatMode.AFTER_START, 30),
-        )
+        /** v0.27.1: সব ওয়াক্তে অটো — যার যার মসজিদ মতো ± মিনিট, বা ডাইনামিক / নির্দিষ্ট সময়ে বদলানো যায় */
+        val DEFAULT_RULES = Prayer.entries.associateWith { JamaatRule(JamaatMode.AUTO, 0) }
 
         /**
          * জামাতের কত আগে ডাক শুরু। আজকাল ওয়াক্ত শুরুর কিছু পরে আযান, তার ১০–১৫ মিনিট পরে জামাত —

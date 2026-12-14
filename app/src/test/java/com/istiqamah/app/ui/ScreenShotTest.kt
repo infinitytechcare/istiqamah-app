@@ -74,7 +74,7 @@ class ScreenShotTest {
     @Test fun khutbah() = shot("khutbah") { KhutbahScreen(vm, noop) {} }
     @Test fun search() = shot("search") { SearchScreen(vm, noop) {} }
     @Test fun mosqueTimes() {
-        vm.prefs.setFixedStart(com.istiqamah.app.core.Prayer.ASR, 15 * 60 + 45)
+        vm.prefs.setAdjust(com.istiqamah.app.core.Prayer.ASR, 2)
         shot("mosque-times") { MosqueTimesScreen(vm, noop) {} }
     }
     @Test fun bodySun() {
@@ -141,7 +141,10 @@ class ScreenShotTest {
     @Test fun ihsan() = shot("ihsan") { IhsanScreen(vm, noop) {} }
     @Test fun deen() = shot("deen") { DeenHubScreen(vm, noop) {} }
     @Test fun fasting() = shot("fasting") { FastingScreen(vm) {} }
-    @Test fun jamaat() = shot("jamaat") { JamaatScreen(vm) {} }
+    @Test fun jamaat() {
+        vm.prefs.gender = com.istiqamah.app.core.Gender.MALE
+        shot("jamaat") { JamaatScreen(vm) {} }
+    }
     @Test fun quranHome() = shot("quran") { QuranHomeScreen(vm, noop) }
     @Test fun azkarMorning() = shot("azkar-morning") { AzkarScreen(vm, com.istiqamah.app.core.AzkarSet.MORNING, {}) {} }
     @Test fun weekly() = shot("weekly") { WeeklyScreen(vm) {} }

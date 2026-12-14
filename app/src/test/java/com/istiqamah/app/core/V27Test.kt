@@ -82,6 +82,7 @@ class SunCareTest {
         assertEquals(DayOfWeek.entries.toSet(), SunCare.decodeDays(null))
         assertTrue(SunCare.NOTES.all { it.ref.startsWith("সহিহ") })
         assertTrue(AppSearch.search("রোদ").any { it.route == "body" })
-        assertTrue(AppSearch.search("মসজিদের সময়").any { it.route == "mosquetimes" })
+        assertTrue(AppSearch.search("মসজিদ").any { it.route == "jamaat" })
+        assertTrue(AppSearch.search("ওয়াক্ত শুরু").any { it.route == "mosquetimes" })
     }
 }

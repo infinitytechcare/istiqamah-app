@@ -75,7 +75,7 @@ class Prefs(context: Context) {
         sp.edit().putInt("fix_${p.ordinal}", minuteOfDay?.coerceIn(0, 24 * 60 - 1) ?: -1).apply()
 
     val prayerSettings: PrayerSettings
-        get() = PrayerSettings(method, madhab, Prayer.entries.map { adjust(it) }, Prayer.entries.map { fixedStart(it) ?: -1 })
+        get() = PrayerSettings(method, madhab, Prayer.entries.map { adjust(it) }) // v0.27.1: ওয়াক্ত শুরু সব সময় হিসাব মতো; নির্দিষ্ট সময় আর নেই
 
     var hijriAdjust: Int
         get() = sp.getInt("hijri_adj", -1) // বাংলাদেশে সাধারণত উম্মুল কুরা থেকে ১ দিন পিছিয়ে

@@ -32,9 +32,9 @@ class ProfileTest {
         val ws = windows(sunday).associateBy { it.prayer }
         val s = JamaatSettings()
         val sched = WorkSchedule()
-        // ফজর: সূর্যোদয়ের ৪০ মিনিট আগে (ফজরের ওয়াক্ত শেষ = সূর্যোদয়)
+        // ফজর (অটো): সূর্যোদয়ের ৩০ মিনিট আগে (ফজরের ওয়াক্ত শেষ = সূর্যোদয়)
         val fajr = Jamaat.at(ws.getValue(Prayer.FAJR), s, sched)!!
-        assertEquals(40, Duration.between(fajr.at, ws.getValue(Prayer.FAJR).end).toMinutes())
+        assertEquals(30, Duration.between(fajr.at, ws.getValue(Prayer.FAJR).end).toMinutes())
         // অফিসের দিনে যোহর: অফিসের জামাত ১:১৫
         val dhuhr = Jamaat.at(ws.getValue(Prayer.DHUHR), s, sched)!!
         assertTrue(dhuhr.office)
@@ -49,6 +49,17 @@ class ProfileTest {
         val j = Jamaat.at(w, JamaatSettings(), WorkSchedule())!!
         assertFalse(j.office)
         assertEquals(LocalTime.of(13, 30), j.at.toLocalTime())
+    }
+
+    @Test fun autoWithAdjustment() {
+        val ws = windows(sunday).associateBy { it.prayer }
+        val f = ws.getValue(Prayer.FAJR)
+        // +২ = দুই মিনিট পরে → সূর্যোদয়ের ২৮ মিনিট আগে; −১০ → ৪০ মিনিট আগে
+        assertEquals(28, Duration.between(JamaatRule(JamaatMode.AUTO, 2).at(f)!!, f.end).toMinutes())
+        assertEquals(40, Duration.between(JamaatRule(JamaatMode.AUTO, -10).at(f)!!, f.end).toMinutes())
+        assertEquals("অটো · সূর্যোদয়ের ৪০ মিনিট আগে", JamaatRule(JamaatMode.AUTO, -10).describe(Prayer.FAJR))
+        assertEquals(LocalTime.of(13, 25), JamaatRule(JamaatMode.AUTO, -5).at(ws.getValue(Prayer.DHUHR))!!.toLocalTime())
+        assertEquals(JamaatMode.AUTO, JamaatMode.fromCode(4))
     }
 
     @Test fun fixedTimeOutsideWindowIsIgnored() {

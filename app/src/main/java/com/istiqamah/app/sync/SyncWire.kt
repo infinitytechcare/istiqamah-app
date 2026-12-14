@@ -138,7 +138,7 @@ object SyncWire {
             rules = Prayer.entries.associateWith { p ->
                 val r = rules?.optJSONObject(p.name)
                 if (r == null) def.rule(p)
-                else JamaatRule(JamaatMode.fromCode(r.optInt("mode")), r.optInt("min").coerceIn(0, 240), r.time("fixed"))
+                else JamaatRule(JamaatMode.fromCode(r.optInt("mode")), r.optInt("min").coerceIn(-240, 240), r.time("fixed"))
             },
             officeDhuhr = if (j.has("officeDhuhr")) j.time("officeDhuhr") else def.officeDhuhr,
             officeAsr = if (j.has("officeAsr")) j.time("officeAsr") else def.officeAsr,

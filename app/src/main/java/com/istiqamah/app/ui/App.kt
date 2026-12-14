@@ -140,7 +140,7 @@ fun App(
         r == "home" -> HomeAloneScreen(vm, open, back)
         r == "keys" -> EaseKeysScreen(onOpenContent = { content = it }, onBack = back)
         r == "prime" -> PrimeScreen(vm, back)
-        r == "jamaat" -> JamaatScreen(vm, back)
+        r == "jamaat" -> JamaatScreen(vm, open, back)
         r == "fasting" -> FastingScreen(vm, back)
         r == "zakat" -> ZakatScreen(vm, open, back)
         r == "hajj" -> HajjScreen(vm, back)

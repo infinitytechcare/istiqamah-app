@@ -441,67 +441,38 @@ fun SearchScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
     }
 }
 
-// ---------- v0.27: মসজিদের নিয়মে ওয়াক্তের সময় ----------
+// ---------- v0.27.1: (উন্নত) ওয়াক্ত শুরুর সময় ± মিনিট — জামাতের পাতার ⋮ মেনু থেকে ----------
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MosqueTimesScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val p = vm.prefs
     var tick by remember { mutableIntStateOf(0) }
     val done = { tick++; vm.settingsChanged() }
-    Page("🕌 মসজিদের সময়ের সাথে মেলান", "প্রতি ওয়াক্তে হিসাবের সময় ± মিনিট, অথবা নির্দিষ্ট ঘড়ির সময়", { vm.settingsChanged(); onBack() }) {
+    Page("ওয়াক্ত শুরুর সময় (উন্নত)", "সূর্যের হিসাব ও ${p.madhab.bn} মতো — দরকার হলে শুধু এক-দুই মিনিট মেলান", { vm.settingsChanged(); onBack() }) {
         @Suppress("UNUSED_VARIABLE") val t = tick
-        val today = Engine.today(ctx)
-        val w = Engine.windows(ctx, today)
-        val loc = p.location
+        val w = Engine.windows(ctx, Engine.today(ctx))
         com.istiqamah.app.core.Prayer.entries.forEach { pr ->
-            val fixed = p.fixedStart(pr)
             val start = w?.firstOrNull { it.prayer == pr }?.start?.toLocalTime()
-            val rejected = loc != null && com.istiqamah.app.core.PrayerTimesCalculator.fixedRejected(today, loc, p.prayerSettings, pr)
             SectionCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(pr.bn, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Emerald800, modifier = Modifier.weight(1f))
-                    start?.let { Text("আজ শুরু ${Bn.time(it)}", fontSize = 14.sp, color = Muted) }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = fixed == null, onClick = { p.setFixedStart(pr, null); done() },
-                        label = { Text("ডাইনামিক — হিসাব ± মিনিট") },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White))
-                    FilterChip(selected = fixed != null, onClick = {
-                        val cur = fixed?.let { LocalTime.of(it / 60, it % 60) } ?: start ?: LocalTime.NOON
-                        pickTime(ctx, cur) { lt -> p.setFixedStart(pr, lt.hour * 60 + lt.minute); done() }
-                    }, label = { Text("স্ট্যাটিক — নির্দিষ্ট সময়") },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White))
-                }
-                if (fixed == null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("হিসাবের সময়ের সাথে", fontSize = 14.sp, color = Muted, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { p.setAdjust(pr, p.adjust(pr) - 1); done() }) { Text("−", fontSize = 20.sp) }
-                        Text("${if (p.adjust(pr) > 0) "+" else ""}${Bn.num(p.adjust(pr))} মি.", Modifier.width(64.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
-                        TextButton(onClick = { p.setAdjust(pr, p.adjust(pr) + 1); done() }) { Text("+", fontSize = 20.sp) }
+                    Column(Modifier.weight(1f)) {
+                        Text(pr.bn, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+                        start?.let { Text("আজ শুরু ${Bn.time(it)}", fontSize = 13.sp, color = Muted) }
                     }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("প্রতিদিন ${Bn.time(LocalTime.of(fixed / 60, fixed % 60))}", fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { pickTime(ctx, LocalTime.of(fixed / 60, fixed % 60)) { lt -> p.setFixedStart(pr, lt.hour * 60 + lt.minute); done() } }) {
-                            Text("বদলান", color = Emerald700)
-                        }
-                    }
-                    if (rejected) Text(
-                        "⚠️ আজ এই সময়টা আসল ওয়াক্ত শুরুর আগে (বা পরের ওয়াক্তে) পড়ছে, তাই হিসাবের সময় ধরা হলো — ওয়াক্তের আগে নামাজ হয় না। মসজিদের নতুন সময় দেখে বদলে নিন।",
-                        fontSize = 13.sp, color = Color(0xFF8A5A00),
-                    )
+                    TextButton(onClick = { p.setAdjust(pr, (p.adjust(pr) - 1).coerceAtLeast(-15)); done() }) { Text("−", fontSize = 20.sp) }
+                    Text("${if (p.adjust(pr) > 0) "+" else ""}${Bn.num(p.adjust(pr))} মি.", Modifier.width(64.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { p.setAdjust(pr, (p.adjust(pr) + 1).coerceAtMost(15)); done() }) { Text("+", fontSize = 20.sp) }
                 }
             }
             Spacer(Modifier.height(8.dp))
         }
         Text(
-            "ডাইনামিক: সূর্যের হিসাবের সাথে প্রতিদিন নিজে থেকে সরে। স্ট্যাটিক: মসজিদের ক্যালেন্ডারের মতো একই সময় — কিন্তু আসল ওয়াক্তের আগে কখনো ডাকবে না। " +
-                "রিমাইন্ডার, পুরো পর্দার ডাক, নিষিদ্ধ সময় আর ম্যাক — সব এই সময় মেনে চলে।",
+            "সাধারণত কিছু বদলানোর দরকার নেই। মসজিদের ক্যালেন্ডারের সাথে এক-দুই মিনিটের পার্থক্য থাকলে মেলান। " +
+                "ওয়াক্ত শুরুর আগে নামাজ হয় না — তাই কমানোর আগে নিশ্চিত হয়ে নিন।",
             fontSize = 13.sp, color = Muted,
         )
         Spacer(Modifier.height(8.dp))
-        TextButton(onClick = { open("jamaat") }) { Text("জামাতের সময় (নির্দিষ্ট / ওয়াক্তের এত মিনিট পরে) ঠিক করুন ›", color = Emerald700) }
+        TextButton(onClick = { com.istiqamah.app.core.Prayer.entries.forEach { p.setAdjust(it, 0) }; done() }) { Text("সব শূন্য করুন", color = Emerald700) }
     }
 }

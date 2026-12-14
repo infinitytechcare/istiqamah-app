@@ -3,6 +3,7 @@ package com.istiqamah.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,7 +50,7 @@ import kotlin.concurrent.thread
  * v0.5 — "আমি ও জামাত": পুরুষ/মহিলা, মসজিদ ও অফিসের জামাতের সময়, নীরব রিমাইন্ডার, (মহিলা) বিরতি।
  */
 @Composable
-fun JamaatScreen(vm: AppVm, onBack: () -> Unit) {
+fun JamaatScreen(vm: AppVm, open: (String) -> Unit = {}, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val ctx = LocalContext.current
     val p = vm.prefs
@@ -62,7 +63,20 @@ fun JamaatScreen(vm: AppVm, onBack: () -> Unit) {
         Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
-        ScreenHeader("আমি ও জামাত", "পুরুষ/মহিলা অনুযায়ী আলাদা রিমাইন্ডার", onBack)
+        Box(Modifier.fillMaxWidth()) {
+            ScreenHeader("আমি ও জামাত", "পুরুষ/মহিলা অনুযায়ী আলাদা রিমাইন্ডার", onBack)
+            // v0.27.1: ওয়াক্ত শুরুর ± মিনিট — লুকানো, তিন ডটের ভেতরে
+            var menu by remember { mutableStateOf(false) }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp)) {
+                TextButton(onClick = { menu = true }) { Text("⋮", fontSize = 24.sp, color = Emerald800) }
+                androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("উন্নত: ওয়াক্ত শুরুর সময় ± মিনিট") },
+                        onClick = { menu = false; open("mosquetimes") },
+                    )
+                }
+            }
+        }
 
         SectionCard {
             PTitle("আমি")
@@ -179,9 +193,12 @@ fun JamaatScreen(vm: AppVm, onBack: () -> Unit) {
 @Composable
 private fun RuleDialog(pr: Prayer, cur: JamaatRule, onDismiss: () -> Unit, onSave: (Prayer, JamaatRule) -> Unit) {
     // ফজরে "সূর্যোদয়ের আগে", বাকিতে "আযানের পরে" স্বাভাবিক
-    val modes = listOf(JamaatMode.FIXED, if (pr == Prayer.FAJR) JamaatMode.BEFORE_END else JamaatMode.AFTER_START, JamaatMode.OFF)
-    var mode by remember { mutableStateOf(if (cur.mode in modes) cur.mode else modes[1]) }
-    var minutes by remember { mutableIntStateOf(if (cur.minutes > 0) cur.minutes else 20) }
+    // v0.27.1: অটো (সাধারণ মসজিদ ± মিনিট) · ডাইনামিক · নির্দিষ্ট সময় · বন্ধ
+    val dyn = if (pr == Prayer.FAJR) JamaatMode.BEFORE_END else JamaatMode.AFTER_START
+    val modes = listOf(JamaatMode.AUTO, dyn, JamaatMode.FIXED, JamaatMode.OFF)
+    var mode by remember { mutableStateOf(if (cur.mode in modes) cur.mode else JamaatMode.AUTO) }
+    var minutes by remember { mutableIntStateOf(if (cur.mode == dyn && cur.minutes > 0) cur.minutes else 20) }
+    var delta by remember { mutableIntStateOf(if (cur.mode == JamaatMode.AUTO) cur.minutes else 0) }
     var fixed by remember { mutableStateOf(cur.fixed ?: LocalTime.of(13, 30)) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -191,11 +208,27 @@ private fun RuleDialog(pr: Prayer, cur: JamaatRule, onDismiss: () -> Unit, onSav
                 modes.forEach { m ->
                     Row(Modifier.fillMaxWidth().clickable { mode = m }, verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = mode == m, onClick = { mode = m })
-                        Text(if (m == JamaatMode.BEFORE_END) "সূর্যোদয়ের আগে" else m.bn)
+                        Text(when (m) {
+                            JamaatMode.AUTO -> "অটো — সাধারণ মসজিদের সময়"
+                            JamaatMode.BEFORE_END -> "ডাইনামিক — সূর্যোদয়ের এত মিনিট আগে"
+                            JamaatMode.AFTER_START -> "ডাইনামিক — আযানের এত মিনিট পরে"
+                            JamaatMode.FIXED -> "নির্দিষ্ট সময় — নিজে বসান"
+                            else -> m.bn
+                        })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 when (mode) {
+                    JamaatMode.AUTO -> {
+                        Text(JamaatRule(JamaatMode.AUTO, delta).describe(pr).removePrefix("অটো · "), fontSize = 16.sp, color = Ink)
+                        Row {
+                            TextButton(onClick = { delta = (delta - 5).coerceAtLeast(-60) }) { Text("−৫") }
+                            TextButton(onClick = { delta = (delta - 1).coerceAtLeast(-60) }) { Text("−১") }
+                            TextButton(onClick = { delta = (delta + 1).coerceAtMost(60) }) { Text("+১") }
+                            TextButton(onClick = { delta = (delta + 5).coerceAtMost(60) }) { Text("+৫") }
+                        }
+                        Text("আপনার মসজিদ এক-দুই মিনিট আগে-পরে হলে এখানে মিলিয়ে নিন (− = আগে, + = পরে)। সময় প্রতিদিন সূর্যের সাথে নিজে সরে।", fontSize = 12.sp, color = Muted)
+                    }
                     JamaatMode.FIXED -> {
                         Text("সময়: ${Bn.time(fixed)}", fontSize = 16.sp, color = Ink)
                         Row {
@@ -227,6 +260,7 @@ private fun RuleDialog(pr: Prayer, cur: JamaatRule, onDismiss: () -> Unit, onSav
                 onSave(pr, when (mode) {
                     JamaatMode.FIXED -> JamaatRule(mode, fixed = fixed)
                     JamaatMode.OFF -> JamaatRule(mode)
+                    JamaatMode.AUTO -> JamaatRule(mode, delta)
                     else -> JamaatRule(mode, minutes)
                 })
                 onDismiss()

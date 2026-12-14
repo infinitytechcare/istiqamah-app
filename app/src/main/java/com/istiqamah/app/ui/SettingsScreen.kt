@@ -129,7 +129,7 @@ fun SettingsScreen(vm: AppVm, onOpenBattery: () -> Unit, requestUnlock: (() -> U
                 Item("লোকেশন", p.placeName) { dialog = "location" }
                 Item("হিসাব পদ্ধতি", p.method.bn) { dialog = "method" }
                 Item("আসরের মাযহাব", p.madhab.bn) { dialog = "madhab" }
-                Item("মসজিদের সময়ের সাথে মেলান", "প্রতি ওয়াক্তে ± মিনিট (ডাইনামিক) বা নির্দিষ্ট সময় (স্ট্যাটিক)") { open("mosquetimes") }
+                Item("জামাতের সময়", "পুরুষ: অটো, ডাইনামিক বা নির্দিষ্ট সময় · ওয়াক্ত শুরু সূর্যের হিসাবে") { open("jamaat") }
                 Item("হিজরি তারিখ সংশোধন", "${Bn.num(p.hijriAdjust)} দিন") { dialog = "hijri" }
             }
             Spacer(Modifier.height(12.dp))
