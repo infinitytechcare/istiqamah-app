@@ -447,9 +447,12 @@ object Sunnah {
 
     fun byKey(k: String): SunnahTopic? = ALL.firstOrNull { it.key == k }
 
+    /** "আজকের সুন্নত" যেসব বিষয় থেকে — রোজকার জীবনে করার মতো আমল */
+    private val TIP_TOPICS = setOf("adab", "screen", "sadaqah", "dua", "nature")
+
     /** তারিখ অনুযায়ী আজকের একটা সুন্নত — ঘুরে ঘুরে আসে */
     fun tipFor(date: java.time.LocalDate): Pair<SunnahTopic, SItem> {
-        val pool = ALL.flatMap { t -> t.sections.flatMap { sec -> sec.items.filter { it.ref != null }.map { t to it } } }
+        val pool = ALL.filter { it.key in TIP_TOPICS }.flatMap { t -> t.sections.flatMap { sec -> sec.items.filter { it.ref != null }.map { t to it } } }
         return pool[Math.floorMod(date.toEpochDay() * 7 + 3, pool.size.toLong()).toInt()]
     }
 }
