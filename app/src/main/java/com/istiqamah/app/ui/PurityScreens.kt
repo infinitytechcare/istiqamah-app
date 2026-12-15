@@ -387,8 +387,8 @@ fun GuideScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: () -> Un
         }
         // v0.28: লম্বা স্ক্রিনশট কাজ না করলে — পুরো পাতা এক ছবিতে
         ShareShotButton("guide-${g.key}") {
-            val ss = com.istiqamah.app.core.SSection
-            val si = com.istiqamah.app.core.SItem
+            fun ss(h: String, l: List<com.istiqamah.app.core.SItem>) = com.istiqamah.app.core.SSection(h, l)
+            fun si(t: String, r: String? = null, a: String? = null) = com.istiqamah.app.core.SItem(t, r, a)
             sectionsToShot("${g.emoji} ${g.title}", g.consolation, listOf(
                 ss("কুরআন ও হাদিস যা বলে", g.proofs.map { si(it.text, it.ref) }),
                 ss("নবী করিম ﷺ ও সাহাবিদের জীবনে", listOf(si(g.example.text, g.example.ref))),
