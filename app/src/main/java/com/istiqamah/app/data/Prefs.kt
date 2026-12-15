@@ -185,7 +185,25 @@ class Prefs(context: Context) {
             rajabDua = rajabDua,
             sunAt = if (sunOn) sunAt else null,
             sunDays = sunDays,
+            adhanReply = adhanReply,
+            sunnahDailyAt = if (sunnahDailyOn) sunnahDailyAt else null,
         )
+
+    // ---------- v0.28 ----------
+    /** আযানের জবাবের উৎসাহ — কোন ওয়াক্তে */
+    var adhanReply: Set<Prayer>
+        get() = (sp.getString("adhan_reply", "") ?: "").split(',').mapNotNull { it.toIntOrNull()?.let(Prayer.entries::getOrNull) }.toSet()
+        set(v) = sp.edit().putString("adhan_reply", v.sortedBy { it.ordinal }.joinToString(",") { it.ordinal.toString() }).apply()
+    var sunnahDailyOn: Boolean
+        get() = sp.getBoolean("sunnah_daily", false)
+        set(v) = sp.edit().putBoolean("sunnah_daily", v).apply()
+    var sunnahDailyAt: LocalTime
+        get() = LocalTime.of(sp.getInt("sunnah_h", 8), sp.getInt("sunnah_m", 30))
+        set(v) = sp.edit().putInt("sunnah_h", v.hour).putInt("sunnah_m", v.minute).apply()
+    /** লুকানো পারিবারিক অংশ (একাধিক স্ত্রীর মধ্যে ইনসাফ) — শুধু চালু করলে দেখা যায়; সিঙ্ক হয় না */
+    var mmOn: Boolean
+        get() = sp.getBoolean("mm_on", false)
+        set(v) = sp.edit().putBoolean("mm_on", v).apply()
 
     // ---------- v0.27: রোদ পোহানো ----------
     /** -1 = এখনো বলেননি, 0 = রোদ আসে না, 1 = আসে */
@@ -1178,6 +1196,9 @@ class Prefs(context: Context) {
                 gashtLeadMin = sp.getInt("tb_glead", d.gashtLeadMin),
                 khurujStart = sp.getString("tb_kstart", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 khurujDays = sp.getInt("tb_kdays", d.khurujDays),
+                halqaDay = day("tb_halqa_d"),
+                halqaAfter = Prayer.entries.getOrNull(sp.getInt("tb_halqa_p", 0)) ?: Prayer.FAJR,
+                halqaPlace = sp.getString("tb_halqa_at", "").orEmpty(),
             )
         }
         set(v) {
@@ -1191,6 +1212,9 @@ class Prefs(context: Context) {
                 .putInt("tb_glead", v.gashtLeadMin.coerceIn(0, 120))
                 .putString("tb_kstart", v.khurujStart?.toString())
                 .putInt("tb_kdays", v.khurujDays.coerceIn(1, 120))
+                .putInt("tb_halqa_d", v.halqaDay?.value ?: 0)
+                .putInt("tb_halqa_p", v.halqaAfter.ordinal)
+                .putString("tb_halqa_at", v.halqaPlace.trim().take(40))
                 .apply()
         }
 

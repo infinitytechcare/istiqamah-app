@@ -870,7 +870,7 @@ fun AslThikanaScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-private fun PathTile(title: String, sub: String, onClick: () -> Unit) {
+internal fun PathTile(title: String, sub: String, onClick: () -> Unit) {
     SectionCard(Modifier.clickable(onClick = onClick)) {
         Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Emerald800)
         Sub(sub)
@@ -911,6 +911,7 @@ fun PathHubScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         val tuStreak = com.istiqamah.app.core.TakbirUla.streak(today, Engine.windows(ctx, today)?.let { AfterPrayer.currentPrayer(Engine.now(ctx), it) }, p.takbirDone)
         Tile("🕌 তাকবিরে উলা — ৪০ দিন", if (tuStreak == 0) "জামাতের প্রথম তাকবির — দুটি মুক্তির ফজিলত" else "চলমান ধারা ${Bn.num(tuStreak / 5)} দিন · ${Bn.num(tuStreak)}/২০০ ওয়াক্ত", "takbir")
         Tile("🕌 জুমার দ্বিতীয় খুতবা", "আরবি, উচ্চারণ ও অর্থ — খুতবা বুঝে শুনুন", "khutbah")
+        Tile("🌿 সুন্নতের পথ", "প্রতিদিনের আদব, সীরাত ও সাহাবি, আযানের জবাব, ইস্তিখারা, হালাল লেনদেন…", "sunnah")
         Tile("🌙 সূরার ফজিলত", (if (today.dayOfWeek == DayOfWeek.FRIDAY) "আজ জুমা — সূরা কাহফ · " else "") + "বাকারার শেষ দুই আয়াত, কাহফের ১০ আয়াত" + if (sf > 0) " · আজ ${Bn.num(sf)}টি ✓" else "", "fazail")
         Tile("🫀 অন্তরের যত্ন", "মরিচা পরিষ্কারের দৈনিক তালিকা · আখিরাতের স্মরণ · কবর জিয়ারত · খাঁটি নিয়ত", "heart")
         Tile("🧳 সফর", if (p.travelOn) "সফরে আছেন — কসর চালু" else "কসরের নিয়ম, সফরের দোয়া, সুন্নত আমল", "travel")

@@ -598,6 +598,22 @@ object Notifier {
                         null, null, date, route = "heart")
                 }
             }
+            NotifKind.ADHAN_REPLY -> {
+                val pr = Prayer.entries.getOrNull(slot) ?: return
+                val pf = com.istiqamah.app.core.AdhanReply.proofFor(date, pr)
+                post(ctx, id, CH_SUNNAH, "🕌 ${pr.bn}-এর আযান — জবাব দিন", "মুয়াজ্জিন যা বলেন তা-ই বলুন; শেষে দরুদ ও আযানের দোয়া",
+                    "মুয়াজ্জিন যা বলেন তা-ই বলুন; \"হাইয়্যা আলা…\" শুনলে — লা হাওলা ওয়ালা কুওয়্যাতা ইল্লা বিল্লাহ। শেষে দরুদ আর আযানের পরের দোয়া।\n\n“${pf.text}” — ${pf.ref}",
+                    null, null, date, route = "adhan")
+            }
+            NotifKind.SUNNAH_DAILY -> {
+                if (date.toEpochDay() % 2L == 0L) {
+                    val (t, it) = com.istiqamah.app.core.Sunnah.tipFor(date)
+                    post(ctx, id, CH_SUNNAH, "${t.emoji} আজকের সুন্নত", it.text, "${it.text}\n— ${it.ref.orEmpty()}\n\n${t.title}", null, null, date, route = "sunnah:${t.key}")
+                } else {
+                    val st = com.istiqamah.app.core.Seerah.storyFor(date)
+                    post(ctx, id, CH_SUNNAH, "📜 ${st.person} — ${st.title}", st.lesson, "${st.story}\n\nআজ আমার শিক্ষা: ${st.lesson}\n— ${st.ref}", null, null, date, route = "seerah:${st.key}")
+                }
+            }
             NotifKind.SUN -> {
                 val n = com.istiqamah.app.core.SunCare.noteFor(date)
                 post(ctx, id, CH_SUNNAH, "একটু রোদে যাওয়ার সময় ☀️", n.health,
@@ -644,7 +660,7 @@ object Notifier {
                     extraAction = NotificationCompat.Action.Builder(0, "হয়ে গেছে ✓", done).build(), hideOnLock = true)
             }
             NotifKind.TABLIGH_MASHWARA, NotifKind.TABLIGH_TALIM_MASJID, NotifKind.TABLIGH_TALIM_HOME,
-            NotifKind.TABLIGH_GASHT, NotifKind.TABLIGH_KHURUJ -> {
+            NotifKind.TABLIGH_GASHT, NotifKind.TABLIGH_KHURUJ, NotifKind.TABLIGH_HALQA -> {
                 val prefs = Prefs(ctx)
                 val t = prefs.tabligh
                 if (!t.enabled) return
@@ -659,6 +675,13 @@ object Notifier {
                         simple("📖 মসজিদে তালিম", "নামাজের পর তালিমে বসুন।" + proof(com.istiqamah.app.core.TablighTask.TALIM_MASJID), "tabligh")
                     NotifKind.TABLIGH_TALIM_HOME -> if (com.istiqamah.app.core.TablighTask.TALIM_HOME !in done)
                         simple("🏠 ঘরে তালিম", "পরিবারের সবাইকে নিয়ে কিছুক্ষণ তালিম।" + proof(com.istiqamah.app.core.TablighTask.TALIM_HOME), "tabligh")
+                    NotifKind.TABLIGH_HALQA -> {
+                        if (t.halqaDay == null) return
+                        if (slot == 0) simple("🤝 হালকার মাশওয়ারা কাল ${tb.halqaWhen(t)}",
+                            "সাপ্তাহিক হালকার মাশওয়ারা — নিয়ত করে রাখুন, আগে ঘুমিয়ে পড়ুন। জায়গা বদলালে অ্যাপের তাবলিগ পাতায় ঠিক করে নিন।" + proof(com.istiqamah.app.core.TablighTask.MASHWARA), "tabligh")
+                        else if (com.istiqamah.app.core.TablighTask.HALQA !in done) simple("🤝 আজ হালকার মাশওয়ারা — ${tb.halqaWhen(t)}",
+                            "নামাজের পর হালকার সাথীদের সাথে বসুন।" + proof(com.istiqamah.app.core.TablighTask.MASHWARA), "tabligh")
+                    }
                     NotifKind.TABLIGH_GASHT -> {
                         val where = tb.gashtWhere(t, date) ?: return
                         simple("🚶 আজ গাশতের দিন — $where", "আসর থেকে মাগরিব। আসরের নামাজ সেই মসজিদেই পড়ুন, তারপর সাথীদের সাথে গাশতে।" + proof(com.istiqamah.app.core.TablighTask.GASHT), "tabligh")

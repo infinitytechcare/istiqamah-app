@@ -304,6 +304,7 @@ fun TablighScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
             val tasks = buildList {
                 add(TablighTask.MASHWARA); add(TablighTask.TALIM_MASJID); add(TablighTask.TALIM_HOME)
                 if (Tabligh.isGashtDay(s, today)) add(TablighTask.GASHT)
+                if (Tabligh.isHalqaDay(s, today)) add(TablighTask.HALQA)
                 add(TablighTask.MASHWARA_HOME)
             }
             tasks.forEach { t ->
@@ -313,7 +314,11 @@ fun TablighScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
                 ) {
                     Checkbox(t in todayDone, { p.toggleTabligh(today, t); v++ }, colors = CheckboxDefaults.colors(checkedColor = Emerald700))
                     Column(Modifier.weight(1f)) {
-                        Text(t.bn + if (t == TablighTask.GASHT) " — ${Tabligh.gashtWhere(s, today)}" else "", fontSize = 16.sp, color = Ink)
+                        Text(t.bn + when (t) {
+                            TablighTask.GASHT -> " — ${Tabligh.gashtWhere(s, today)}"
+                            TablighTask.HALQA -> " — ${Tabligh.halqaWhen(s)}"
+                            else -> ""
+                        }, fontSize = 16.sp, color = Ink)
                         TSub(t.hint)
                     }
                 }
@@ -403,6 +408,28 @@ fun TablighScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
             Text("আসরের কত আগে মনে করাবে", fontSize = 14.sp, color = Ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(10, 20, 30, 45).forEach { m -> Chip(s.gashtLeadMin == m, "${Bn.num(m)} মিনিট") { set(s.copy(gashtLeadMin = m)) } }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        // v0.28: সাপ্তাহিক হালকার মাশওয়ারা
+        SectionCard {
+            THead("সাপ্তাহিক হালকার মাশওয়ারা")
+            Text("কোন দিন: ${dayBn(s.halqaDay)}", fontSize = 14.sp, color = Ink)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                DAYS.forEach { (d, n) -> Chip(s.halqaDay == d, n) { set(s.copy(halqaDay = if (s.halqaDay == d) null else d)) } }
+            }
+            if (s.halqaDay != null) {
+                Text("কোন নামাজের পর", fontSize = 14.sp, color = Ink)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Prayer.entries.forEach { pr -> Chip(s.halqaAfter == pr, pr.bn) { set(s.copy(halqaAfter = pr)) } }
+                }
+                var place by remember { mutableStateOf(s.halqaPlace) }
+                androidx.compose.material3.OutlinedTextField(
+                    value = place, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    onValueChange = { place = it; set(s.copy(halqaPlace = it)) },
+                    label = { Text("কোন মসজিদে (ঐচ্ছিক) — প্রতি সপ্তাহে বদলালে এখানে ঠিক করুন") },
+                )
+                TSub("আগের রাতে ইশার পর ডাক: \"হালকার মাশওয়ারা কাল ${Tabligh.halqaWhen(s)}\"; সেদিন নামাজের ১০ মিনিট আগে আরেকবার।")
             }
         }
         Spacer(Modifier.height(12.dp))

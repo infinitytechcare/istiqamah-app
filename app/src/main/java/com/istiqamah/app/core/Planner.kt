@@ -185,7 +185,15 @@ enum class NotifKind(val isPrayer: Boolean, val priority: Int) {
 
     // ---- v0.27 ----
     /** রোদ পোহানো (যাদের বাসায় রোদ আসে না) */
-    SUN(false, 1);
+    SUN(false, 1),
+
+    // ---- v0.28 ----
+    /** সাপ্তাহিক হালকার মাশওয়ারা — আগের রাতে (০) আর সেদিন (১) */
+    TABLIGH_HALQA(false, 2),
+    /** আযানের জবাব দেওয়ার উৎসাহ — প্রতি ওয়াক্ত শুরুতে (ঐচ্ছিক) */
+    ADHAN_REPLY(false, 1),
+    /** আজকের সুন্নত / সীরাতের ঘটনা — দিনে একবার (ঐচ্ছিক) */
+    SUNNAH_DAILY(false, 1);
 
     val isHomeNudge: Boolean get() = this == HOME_NUDGE_1 || this == HOME_NUDGE_2 || this == HOME_NUDGE_3
 
@@ -290,6 +298,10 @@ data class ExtraReminders(
     /** v0.27: রোদ পোহানোর ডাক (null = বন্ধ) আর কোন দিনগুলো */
     val sunAt: LocalTime? = null,
     val sunDays: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    /** v0.28: কোন কোন ওয়াক্তে আযানের জবাবের উৎসাহ (খালি = বন্ধ) */
+    val adhanReply: Set<Prayer> = emptySet(),
+    /** v0.28: আজকের সুন্নত/সীরাতের ঘটনা — দিনে একবার (null = বন্ধ) */
+    val sunnahDailyAt: LocalTime? = null,
 )
 
 data class PlannerInput(
@@ -537,6 +549,9 @@ object Planner {
             out += PlannedNotif(date, null, NotifKind.AKHIRAH_WEEKLY, w.getValue(Prayer.ASR).start.plusMinutes(30), slot = 1)
         if (ex.sunAt != null && date.dayOfWeek in ex.sunDays)
             out += PlannedNotif(date, null, NotifKind.SUN, date.atTime(ex.sunAt).atZone(zone))
+        // v0.28: আযানের সময় (ওয়াক্ত শুরু) — জবাবের উৎসাহ; slot = ওয়াক্তের ক্রম
+        ex.adhanReply.forEach { p -> w[p]?.let { out += PlannedNotif(date, null, NotifKind.ADHAN_REPLY, it.start, slot = p.ordinal) } }
+        ex.sunnahDailyAt?.let { out += PlannedNotif(date, null, NotifKind.SUNNAH_DAILY, date.atTime(it).atZone(zone)) }
         return out
     }
 

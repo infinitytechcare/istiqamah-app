@@ -120,6 +120,13 @@ fun App(
         r == "joy" -> JoyScreen(vm, open, back)
         r == "forbidden" -> ForbiddenScreen(vm, open, back)
         r == "khutbah" -> KhutbahScreen(vm, open, back)
+        // v0.28
+        r == "sunnah" -> SunnahHubScreen(vm, open, back)
+        r != null && r.startsWith("sunnah:") -> SunnahTopicScreen(vm, r.removePrefix("sunnah:"), open) { backTo("sunnah") }
+        r == "seerah" -> SeerahListScreen(vm, open, back)
+        r != null && r.startsWith("seerah:") -> SeerahStoryScreen(vm, r.removePrefix("seerah:"), open) { backTo("seerah") }
+        r == "adhan" -> AdhanReplyScreen(vm, open, back)
+        r == "mm" -> MultiMarriageScreen(vm, open, back)
         r == "search" -> SearchScreen(vm, open, back)
         r == "mosquetimes" -> MosqueTimesScreen(vm, open, back)
         r == "travel" -> TravelScreen(vm, open, back)

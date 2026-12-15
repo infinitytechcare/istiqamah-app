@@ -72,6 +72,15 @@ class ScreenShotTest {
     @Test fun meds() = shot("meds") { MedicineScreen(vm, noop) {} }
     @Test fun heart() = shot("heart") { HeartScreen(vm, noop) {} }
     @Test fun khutbah() = shot("khutbah") { KhutbahScreen(vm, noop) {} }
+    @Test fun sunnahHub() = shot("sunnah") { SunnahHubScreen(vm, noop) {} }
+    @Test fun sunnahAdab() = shot("sunnah-adab") { SunnahTopicScreen(vm, "adab", noop) {} }
+    @Test fun sunnahIstikhara() = shot("sunnah-istikhara") { SunnahTopicScreen(vm, "istikhara", noop) {} }
+    @Test fun seerahStory() = shot("seerah-taif") { SeerahStoryScreen(vm, "taif", noop) {} }
+    @Test fun adhanReply() = shot("adhan") { AdhanReplyScreen(vm, noop) {} }
+    @Test fun multiMarriage() {
+        vm.prefs.mmOn = true
+        shot("mm") { MultiMarriageScreen(vm, noop) {} }
+    }
     @Test fun search() = shot("search") { SearchScreen(vm, noop) {} }
     @Test fun mosqueTimes() {
         vm.prefs.setAdjust(com.istiqamah.app.core.Prayer.ASR, 2)

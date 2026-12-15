@@ -255,6 +255,16 @@ fun SettingsScreen(vm: AppVm, onOpenBattery: () -> Unit, requestUnlock: (() -> U
                     else requestUnlock { p.lockPrivate = false; vm.settingsChanged() }
                 }
                 Text("গুনাহের লক্ষ্য ও মুহাসাবার লেখা ফোনের Keystore দিয়ে এনক্রিপ্ট করা থাকে। নোটিফিকেশনে কখনো এদের নাম দেখানো হয় না।", fontSize = 12.sp, color = Muted, lineHeight = 18.sp)
+                // v0.28: লুকানো অংশ — "উন্নত" খুললে তবেই সুইচ দেখা যায়
+                var adv by remember { mutableStateOf(false) }
+                TextButton(onClick = { adv = !adv }) { Text(if (adv) "উন্নত ▴" else "উন্নত ▾", color = Muted, fontSize = 13.sp) }
+                if (adv) {
+                    var mm by remember { mutableStateOf(p.mmOn) }
+                    ToggleRow("পারিবারিক বিশেষ অংশ", "একাধিক স্ত্রীর মধ্যে ইনসাফ — স্বামী ও স্ত্রীর জন্য। চালু করলে \"সুন্নতের পথ\"-এ দেখা যাবে; বন্ধ করলে সব জায়গা থেকে লুকিয়ে যায়।", mm) { on ->
+                        if (on || !p.lockPrivate) { mm = on; p.mmOn = on }
+                        else requestUnlock { mm = false; p.mmOn = false }
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
             SectionCard {

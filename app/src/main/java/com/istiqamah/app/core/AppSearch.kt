@@ -49,6 +49,9 @@ object AppSearch {
         e("আখলাক — চরিত্র, ঋণ, আত্মীয়তা", "জীবন", "akhlaq", "আখলাক", "ঋণ", "আত্মীয়"),
         e("পরিবার", "জীবন", "family", "পরিবার", "সন্তান"),
         e("শরীরের হক", "জীবন", "body", "শরীর", "ঘুম", "স্বাস্থ্য"),
+        e("সুন্নতের পথ", "সুন্নত", "sunnah", "সুন্নত", "আদব", "সীরাত", "সাহাবি"),
+        e("সীরাত ও সাহাবিদের জীবনী", "সুন্নত", "seerah", "সীরাত", "সাহাবি", "জীবনী", "ঘটনা", "আবু বকর", "উমর", "উসমান", "আলী", "খাদিজা", "আয়িশা", "বিলাল"),
+        e("আযানের জবাব", "সুন্নত", "adhan", "আযান", "আজান", "জবাব", "আযানের দোয়া", "ওয়াসিলা"),
         e("রোদ পোহানো — ভিটামিন ডি", "জীবন", "body", "রোদ", "সূর্য", "ভিটামিন", "রৌদ্র"),
         e("ঈমানের পাঠ", "শিক্ষা", "iman", "ঈমান"),
         e("ইলম", "শিক্ষা", "ilm", "জ্ঞান"),
@@ -65,7 +68,10 @@ object AppSearch {
         PAGES +
             Guidance.ALL.map { SearchEntry(it.title, "পথনির্দেশ", "guide:${it.key}", it.keywords) } +
             Masail.LESSONS.map { SearchEntry(it.title, "মাসআলা", "masail:${it.key}", listOf(it.group.title)) } +
-            SurahFazail.ALL.map { SearchEntry(it.title, "সূরার ফজিলত", "fazail") }
+            SurahFazail.ALL.map { SearchEntry(it.title, "সূরার ফজিলত", "fazail") } +
+            // v0.28 — লুকানো পারিবারিক অংশ ইচ্ছা করে এখানে নেই
+            Sunnah.ALL.map { SearchEntry(it.title, "সুন্নতের পথ", "sunnah:${it.key}", it.keywords) } +
+            Seerah.ALL.map { SearchEntry("${it.person} — ${it.title}", "সীরাত", "seerah:${it.key}") }
     }
 
     /** বাংলা বানানের ছোট পার্থক্য মুছে তুলনা */

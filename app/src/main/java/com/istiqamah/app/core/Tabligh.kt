@@ -95,6 +95,8 @@ enum class TablighTask(val bn: String, val hint: String) {
     MEHNAT("দাওয়াতের মেহনত", "দৈনিক আড়াই ঘণ্টা — না পারলে যতটুকু পারি"),
     GASHT("গাশত", "সাপ্তাহিক — আসর থেকে মাগরিব"),
     MASHWARA_HOME("ঘরে মাশওয়ারা", "প্রয়োজনমতো — দৈনিক নয়"),
+    // v0.28
+    HALQA("হালকার মাশওয়ারা", "সাপ্তাহিক — হালকার সব মসজিদের সাথীরা একসাথে"),
 }
 
 data class TablighSettings(
@@ -117,6 +119,10 @@ data class TablighSettings(
     val khurujStart: LocalDate? = null,
     /** কত দিন (৩ দিন, ১০ দিন, ৪০ দিন…) */
     val khurujDays: Int = 3,
+    /** v0.28: সাপ্তাহিক হালকার মাশওয়ারা — দিন (null = ডাক নেই), কোন নামাজের পর, কোন মসজিদে */
+    val halqaDay: DayOfWeek? = null,
+    val halqaAfter: Prayer = Prayer.FAJR,
+    val halqaPlace: String = "",
 )
 
 object Tabligh {
@@ -146,6 +152,17 @@ object Tabligh {
         in s.gashtOther -> s.gashtOther[d].orEmpty().trim().let { if (it.isBlank()) "অন্য মসজিদে" else "$it মসজিদে".replace("মসজিদ মসজিদে", "মসজিদে") }
         else -> null
     }
+
+    fun isHalqaDay(s: TablighSettings, date: LocalDate): Boolean = s.halqaDay != null && date.dayOfWeek == s.halqaDay
+
+    /** "ফজর বাদ কৌতুলি মসজিদে" */
+    fun halqaWhen(s: TablighSettings): String {
+        val place = s.halqaPlace.trim().let { if (it.isBlank()) "" else " " + ("$it মসজিদে").replace("মসজিদ মসজিদে", "মসজিদে") }
+        return "${s.halqaAfter.bn} বাদ$place"
+    }
+
+    /** আগের রাতে ইশার কত পরে */
+    const val HALQA_EVE_AFTER_ISHA_MIN = 60L
 
     /** সপ্তাহে কয়টা গাশত ঠিক করা আছে */
     fun gashtPerWeek(s: TablighSettings): Int = (s.gashtOther.keys + listOfNotNull(s.gashtOwn)).toSet().size
@@ -187,6 +204,11 @@ object Tabligh {
             if (isGashtDay(s, date)) {
                 w[Prayer.ASR]?.let { asr -> out += PlannedNotif(date, null, NotifKind.TABLIGH_GASHT, asr.start.minusMinutes(s.gashtLeadMin.toLong().coerceIn(0, 120))) }
             }
+            // v0.28: হালকার মাশওয়ারা — আগের রাতে (slot 0) আর সেদিন নামাজের সময় (slot 1)
+            if (s.halqaDay != null && date.plusDays(1).dayOfWeek == s.halqaDay && !inKhuruj(s, date.plusDays(1)))
+                w[Prayer.ISHA]?.let { out += PlannedNotif(date, null, NotifKind.TABLIGH_HALQA, it.start.plusMinutes(HALQA_EVE_AFTER_ISHA_MIN), slot = 0) }
+            if (isHalqaDay(s, date))
+                w[s.halqaAfter]?.let { out += PlannedNotif(date, null, NotifKind.TABLIGH_HALQA, (jamaat[date to s.halqaAfter]?.at ?: it.start).minusMinutes(10), slot = 1) }
         }
         s.khurujStart?.let { start ->
             if (date == start.minusDays(1)) out += PlannedNotif(date, null, NotifKind.TABLIGH_KHURUJ, date.atTime(KHURUJ_EVE_AT).atZone(zone), slot = 0)

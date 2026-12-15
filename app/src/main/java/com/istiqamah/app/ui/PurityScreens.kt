@@ -45,7 +45,7 @@ import com.istiqamah.app.engine.Engine
 // v0.22: সূরার ফজিলত · পবিত্রতা (ফরজ গোসলের ডাক)
 // =====================================================================
 
-private val SoftGold = Color(0xFFFBF1E0)
+internal val SoftGold = Color(0xFFFBF1E0)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -384,6 +384,19 @@ fun GuideScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: () -> Un
         }
         g.related?.let { r ->
             TextButton(onClick = { open(r) }) { Text("অ্যাপে সম্পর্কিত পাতা ›", color = Emerald700) }
+        }
+        // v0.28: লম্বা স্ক্রিনশট কাজ না করলে — পুরো পাতা এক ছবিতে
+        ShareShotButton("guide-${g.key}") {
+            val ss = com.istiqamah.app.core.SSection
+            val si = com.istiqamah.app.core.SItem
+            sectionsToShot("${g.emoji} ${g.title}", g.consolation, listOf(
+                ss("কুরআন ও হাদিস যা বলে", g.proofs.map { si(it.text, it.ref) }),
+                ss("নবী করিম ﷺ ও সাহাবিদের জীবনে", listOf(si(g.example.text, g.example.ref))),
+                ss("যা করবেন", g.steps.map { si(it) }),
+                ss("দোয়া", listOf(si(g.dua.bn + "\nঅর্থ: " + g.dua.meaning, g.dua.ref, g.dua.arabic))),
+                ss("যা এড়িয়ে চলবেন", g.avoid.map { si(it) }),
+                ss("কখন সাহায্য নেবেন", listOf(si(g.seekHelp))),
+            ))
         }
         Sub("সব কিছু আলেমের রিভিউয়ের অপেক্ষায়।")
     }
