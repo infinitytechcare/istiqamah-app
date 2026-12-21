@@ -37,7 +37,9 @@ class QuranData(
     /** "আল-বাকারা ২:১৪২ · পৃষ্ঠা ২২" */
     fun label(id: Int): String {
         val s = surah(id)
-        return "${s.nameBn} ${com.istiqamah.app.core.Bn.num(s.no)}:${com.istiqamah.app.core.Bn.num(index.ayahNo(id))} · পৃষ্ঠা ${com.istiqamah.app.core.Bn.num(index.pageOf(id))}"
+        val b = com.istiqamah.app.core.Bn
+        // v0.29: রুকু আর পারাও — "আল-বাকারা ২:৪৯ · রুকু ৬ · পারা ১ · পৃষ্ঠা ৮"
+        return "${s.nameBn} ${b.num(s.no)}:${b.num(index.ayahNo(id))} · রুকু ${b.num(index.rukuInSurah(id))} · পারা ${b.num(index.juzOf(id))} · পৃষ্ঠা ${b.num(index.pageOf(id))}"
     }
 }
 

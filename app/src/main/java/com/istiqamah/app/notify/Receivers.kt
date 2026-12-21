@@ -81,6 +81,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val ACTION_GHUSL_DONE = "com.istiqamah.app.GHUSL_DONE"
         /** v0.25: ওষুধ "খেয়েছি" */
         const val ACTION_MED_TAKEN = "com.istiqamah.app.MED_TAKEN"
+        const val ACTION_WATER = "com.istiqamah.app.WATER"
         const val EXTRA_ITEM = "item"
         /** v0.25: [EXTRA_ITEM]-এ এটা থাকলে — জামাতের প্রথম তাকবির */
         const val ITEM_TAKBIR = "TAKBIR"
@@ -91,6 +92,15 @@ class ActionReceiver : BroadcastReceiver() {
         if (intent.action == ACTION_FAST_DONE) {
             val d = runCatching { LocalDate.parse(intent.getStringExtra(Engine.EXTRA_DATE)) }.getOrNull() ?: Engine.today(ctx)
             work { Engine.logFast(ctx, d, com.istiqamah.app.core.FastStatus.FASTED) }
+            return
+        }
+        if (intent.action == ACTION_WATER) {
+            val d = intent.getStringExtra(Engine.EXTRA_DATE)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: return
+            val slot = intent.getIntExtra(Engine.EXTRA_SLOT, 0)
+            val p = com.istiqamah.app.data.Prefs(ctx)
+            p.setWaterGlasses(d, p.waterGlasses(d) + 1)
+            androidx.core.app.NotificationManagerCompat.from(ctx).cancel(
+                com.istiqamah.app.core.PlannedNotif(d, null, com.istiqamah.app.core.NotifKind.WATER, Engine.now(ctx), slot = slot).id)
             return
         }
         if (intent.action == ACTION_MED_TAKEN) {

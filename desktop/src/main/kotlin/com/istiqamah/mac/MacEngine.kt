@@ -123,6 +123,7 @@ object MacEngine {
             extras = ExtraReminders(dailyAyahAt = null, azkar = false, muhasabaAt = null, jumuah = false, weekly = false),
             jamaat = jamaat(s, ws), leadMin = s.jamaat.leadMin.toLong(),
             leads = Prayer.entries.associateWith { s.jamaat.lead(it).toLong() },
+            officeLead = s.jamaat.officeLead.toLong(),
             goingUntil = going,
             pausedFrom = s.pausedFrom.takeIf { s.gender == Gender.FEMALE },
         )

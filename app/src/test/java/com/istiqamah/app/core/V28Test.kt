@@ -11,7 +11,7 @@ import java.time.ZoneId
 
 class SunnahContentTest {
     @Test fun topicsWellFormed() {
-        assertEquals(12, Sunnah.ALL.size)
+        assertEquals(21, Sunnah.ALL.size)
         assertEquals(Sunnah.ALL.size, Sunnah.ALL.map { it.key }.toSet().size)
         Sunnah.ALL.forEach { t ->
             assertTrue(t.key, t.sections.isNotEmpty() && t.sections.all { it.items.isNotEmpty() })

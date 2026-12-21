@@ -88,6 +88,8 @@ fun AkhlaqScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
             .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("আখলাক ও বান্দার হক", "ইহসান — মানুষের সাথে", onBack)
+        // v0.29: নামাজ আর আখলাক — দুটোই
+        PathTile("⚖️ নামাজ আর আখলাক — দুটোই লাগবে", "নামাজি কিন্তু মানুষকে কষ্ট দেয় — আর ভালো মানুষ কিন্তু নামাজ নেই") { open("sunnah:akhlaq_ibadah") }
         SectionCard {
             Akhlaq.INTRO_HADITH.mapNotNull { ContentRepo.byId(ctx, it) }.forEachIndexed { i, h ->
                 if (i > 0) HorizontalDivider(color = Emerald50, modifier = Modifier.padding(vertical = 8.dp))
@@ -206,7 +208,10 @@ fun AkhlaqAreaScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: () 
         }
         Spacer(Modifier.height(12.dp))
         if (a.key == "kin" || a.key == "parents") { KinDayCard(vm); Spacer(Modifier.height(12.dp)) }
-        if (a.key == "debt") { DebtsCard(vm); Spacer(Modifier.height(12.dp)) }
+        if (a.key == "debt") {
+            DebtsCard(vm); Spacer(Modifier.height(12.dp))
+            PathTile("🤲 আল্লাহুম্মাকফিনি — দেনা ও হালাল রিজিকের দোয়া", "পাহাড় সমান দেনা থাকলেও আল্লাহ শোধ করে দেবেন — কাউন্টারসহ") { open("sunnah:kifayah") }
+        }
         Text("কুরআন থেকে", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Gold, modifier = Modifier.padding(bottom = 6.dp))
         a.ayat.forEach { AyahBlock(data, it, open, p.quranScript == 0); Spacer(Modifier.height(8.dp)) }
         Text("হাদিস থেকে", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Gold, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))

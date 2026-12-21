@@ -172,7 +172,8 @@ object Notifier {
                 val (sh, body) = g.formatSingle(Amal.SALAH, gain = true)
                 val go = jam?.let {
                     val left = Duration.between(now, it.at).toMinutes().coerceAtLeast(0)
-                    "ওযু করে ${if (it.office) "" else "মসজিদে "}রওনা দিন — জামাতের ${Bn.num(left)} মিনিট বাকি।"
+                    if (it.office) "🏢 অফিসে $name — ওযু করে নিন, জামাতের ${Bn.num(left)} মিনিট বাকি।"
+                    else "🏠 ওযু করে মসজিদে রওনা দিন — জামাতের ${Bn.num(left)} মিনিট বাকি।"
                 }
                 title = when {
                     jamText != null -> "$name — $jamText"
@@ -183,7 +184,9 @@ object Notifier {
                 shortText = go ?: if (home) micro else sh
                 // v0.25: সফরে কসর, আর নবী করিম ﷺ-এর সুন্নত কিরাত
                 val qasr = if (prefs.travelOn && prayer in setOf(Prayer.DHUHR, Prayer.ASR, Prayer.ISHA)) "🧳 সফরে আছেন — ফরজ দুই রাকাত (কসর)।" else null
-                bigText = listOfNotNull(go?.let { "👉 $it" } ?: if (home) "👉 $micro" else null, qasr, body, pledgeLine, qazaLine(ctx, date, prayer),
+                // v0.29: মসজিদের জামাতে যাওয়ার ডাকে প্রথম কাতারের উৎসাহ (দিনে দিনে বদলায়)
+                val row = if (jam != null && !jam.office && !female) com.istiqamah.app.core.SunnahV29.firstRowLine(date.plusDays(prayer.ordinal.toLong())).let { "🎟️ ${it.text} — ${it.ref}" } else null
+                bigText = listOfNotNull(go?.let { "👉 $it" } ?: if (home) "👉 $micro" else null, qasr, body, row, pledgeLine, qazaLine(ctx, date, prayer),
                     com.istiqamah.app.core.SunnahQiraah.line(prayer, date)).joinToString("\n\n")
                 opened = g
             }
@@ -561,10 +564,13 @@ object Notifier {
             NotifKind.WAZIFA -> {
                 val prefs = Prefs(ctx)
                 val w = com.istiqamah.app.core.Wazifas.bySlot(prefs.wazifas, slot) ?: return
-                if (com.istiqamah.app.core.Wazifas.doneKey(date, w.id) in prefs.dhikrDone) return
+                val j = slot % 3
+                // v0.29: এই বেলা (বা পুরো দিন) হয়ে গেলে ডাক নয়
+                if (com.istiqamah.app.core.Wazifas.sessionDone(date, w, j, prefs.dhikrDone)) return
                 val list = w.items.joinToString(" · ") { "${Bn.num(it.count)} ${it.text}" }
-                simple("📿 ${w.title}" + (w.from.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""),
-                    "$list\n\nট্যাপ করে গুনে গুনে পড়ুন।", "wazifa:${w.id}")
+                val bela = if (w.times.size > 1) " (" + com.istiqamah.app.core.Wazifas.sessionNames(w).getOrElse(j) { "" } + "ের)" else ""
+                simple("📿 ${w.title}$bela" + (w.from.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""),
+                    "$list\n\nট্যাপ করে গুনে গুনে পড়ুন।", "wazifa:${w.id}:$j")
             }
             NotifKind.MEDICINE -> {
                 // গোপনীয়তা: শুধু এই ফোনে; নাম দেখানো বন্ধ করা যায়; লক স্ক্রিনে লুকানো
@@ -659,6 +665,77 @@ object Notifier {
                 post(ctx, id, CH_AYAH, title, body, body, null, null, date, route = "ghusl",
                     extraAction = NotificationCompat.Action.Builder(0, "হয়ে গেছে ✓", done).build(), hideOnLock = true)
             }
+            // ---------- v0.29 ----------
+            NotifKind.ISTIGHFAR_3 -> {
+                val prefs = Prefs(ctx)
+                if (!prefs.istighfar3On) return
+                val pr = if (slot == 0) "ফজর" else "আসর"
+                post(ctx, id, CH_SUNNAH, "🌊 $pr-এর পর তিনবার ইস্তিগফার", com.istiqamah.app.core.SunnahV29.ISTIGHFAR_BN,
+                    "${com.istiqamah.app.core.SunnahV29.ISTIGHFAR_AR}\n\n${com.istiqamah.app.core.SunnahV29.ISTIGHFAR_BN}\n\n" +
+                        "যে এটা বলে, তাকে ক্ষমা করা হয় — যদিও যুদ্ধের ময়দান থেকে পালিয়ে থাকে (আবু দাউদ ১৫১৭, তিরমিযি ৩৫৭৭ — সহিহ)।\n" +
+                        "আর দিনে ১০০ বার \"সুবহানাল্লাহি ওয়া বিহামদিহি\" — সমুদ্রের ফেনার সমান গুনাহ মাফ (বুখারি ৬৪০৫)।",
+                    null, null, date, route = "sunnahcount:istighfar3")
+            }
+            NotifKind.SURAH_NIGHT -> {
+                val prefs = Prefs(ctx)
+                if (slot !in prefs.surahNight) return
+                val f = com.istiqamah.app.core.SurahFazail.byKey(com.istiqamah.app.core.V29.NIGHT_FAZL_KEY[slot.coerceIn(0, 1)]) ?: return
+                if (com.istiqamah.app.core.SurahFazail.key(date, f) in prefs.dhikrDone) return
+                val pf = f.proofs.first()
+                val title = if (slot == 0) "🌙 ঘুমের আগে সূরা মুলক" else "🌙 মাগরিবের পর সূরা ওয়াকিয়া"
+                val body = (if (pf.weak) "${pf.text}\n— ${pf.ref} (দুর্বল বর্ণনা)" else "“${pf.text}”\n— ${pf.ref}") + "\n\n" + f.tip
+                post(ctx, id, CH_SUNNAH, title, if (slot == 0) "৩০ আয়াত — কবরের আযাব থেকে রক্ষাকারী" else "৯৬ আয়াত — প্রায় ১৫ মিনিট",
+                    body, null, null, date, route = "surah:${com.istiqamah.app.core.V29.NIGHT_SURAH[slot.coerceIn(0, 1)]}")
+            }
+            NotifKind.WATER -> {
+                val prefs = Prefs(ctx)
+                if (!prefs.waterOn) return
+                val n = prefs.waterGlasses(date)
+                val drank = PendingIntent.getBroadcast(
+                    ctx, id * 10 + 1, Intent(ctx, ActionReceiver::class.java).setAction(ActionReceiver.ACTION_WATER)
+                        .putExtra(Engine.EXTRA_DATE, date.toString()).putExtra(Engine.EXTRA_SLOT, slot),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                val pf = com.istiqamah.app.core.Water.PROOFS[slot % com.istiqamah.app.core.Water.PROOFS.size]
+                post(ctx, id, CH_SUNNAH, "💧 পানির সময়" + if (n > 0) " — আজ ${Bn.num(n)} গ্লাস" else "", com.istiqamah.app.core.Water.TEXT,
+                    "${com.istiqamah.app.core.Water.TEXT}\n\n“${pf.text}” — ${pf.ref}", null, null, date, route = "water",
+                    extraAction = NotificationCompat.Action.Builder(0, "পান করেছি ✓", drank).build(), quiet = true)
+            }
+            NotifKind.HARDSHIP -> {
+                val prefs = Prefs(ctx)
+                if (!prefs.hardshipOn) return
+                val lines = listOf(
+                    "লা হাওলা ওয়ালা কুওয়াতা ইল্লা বিল্লাহ — জান্নাতের ভাণ্ডার (বুখারি ৬৩৮৪)",
+                    "লা ইলাহা ইল্লা আনতা সুবহানাকা ইন্নি কুনতু মিনায যালিমিন — যে এ দোয়া করে, আল্লাহ কবুল করেন (তিরমিযি ৩৫০৫)",
+                    "হাসবুনাল্লাহু ওয়া নি'মাল ওয়াকিল (বুখারি ৪৫৬৩)",
+                    "নিশ্চয়ই কষ্টের সাথেই স্বস্তি আছে (সূরা ইনশিরাহ ৯৪:৬)",
+                )
+                val l = lines[Math.floorMod(date.toEpochDay(), lines.size.toLong()).toInt()]
+                post(ctx, id, CH_SUNNAH, "🤲 আজকের দোয়া", l, "$l\n\nযে আল্লাহকে ভয় করে, আল্লাহ তার জন্য পথ বের করে দেন (৬৫:২)। ট্যাপ করে গুনে গুনে পড়ুন।",
+                    null, null, date, route = "sunnahcount:hardship", hideOnLock = true)
+            }
+            NotifKind.TABLIGH_SHAB, NotifKind.TABLIGH_JOR -> {
+                val prefs = Prefs(ctx)
+                val t = prefs.tabligh
+                if (!t.enabled) return
+                val tb = com.istiqamah.app.core.Tabligh
+                if (kind == NotifKind.TABLIGH_SHAB) {
+                    if (t.shabDay == null) return
+                    when (slot) {
+                        0 -> simple("🌙 আজ শবগুজারি — ${tb.shabWhen(t)}", "রাতটা মসজিদে আল্লাহর জন্য। বিকেলের মধ্যে কাজ গুছিয়ে নিন, পরিবারকে জানিয়ে রাখুন; বিছানা, মিসওয়াক, ওযুর কাপড় সাথে।", "tabligh")
+                        1 -> simple("🎒 শবগুজারির জন্য রওনা দিন", "${t.shabFrom.bn} বাদ থেকে বয়ান। ফজরের পর ছোট বয়ান, ইশরাক পড়ে শেষ।\n\nযখনই কোনো দল আল্লাহর ঘরে একত্র হয়ে কিতাব পড়ে ও আলোচনা করে, তাদের ওপর প্রশান্তি নামে, রহমত ঢেকে নেয় (মুসলিম ২৬৯৯)।", "tabligh")
+                        else -> simple("☀️ ইশরাক পড়ে ফিরুন", "সূর্য একটু উঁচু হয়েছে — দুই রাকাত ইশরাক পড়ে বাড়ি ফিরুন। আল্লাহ কবুল করুন।", "tabligh")
+                    }
+                } else {
+                    val e = t.jors.getOrNull(slot / 3) ?: return
+                    val where = e.place.trim().let { if (it.isBlank()) "" else " — $it" }
+                    when (slot % 3) {
+                        0 -> simple("📅 এক সপ্তাহ পর ${e.title}$where", "${Bn.date(e.start)} ${e.from.bn} বাদ থেকে ${Bn.num(e.days)} দিন। ছুটি, খরচ আর পরিবারের ব্যবস্থা এখনই ঠিক করুন।", "tabligh")
+                        1 -> simple("🎒 আগামীকাল ${e.title}$where", "প্রস্তুতি:\n" + tb.KHURUJ_PREP.joinToString("\n") { "• $it" }, "tabligh")
+                        else -> simple("🕋 আজ ${e.title}$where", "${e.from.bn} বাদ থেকে শুরু — সময় থাকতে রওনা দিন। নিয়ত খাঁটি করুন; আল্লাহ সহজ করুন ও কবুল করুন।", "tabligh")
+                    }
+                }
+            }
             NotifKind.TABLIGH_MASHWARA, NotifKind.TABLIGH_TALIM_MASJID, NotifKind.TABLIGH_TALIM_HOME,
             NotifKind.TABLIGH_GASHT, NotifKind.TABLIGH_KHURUJ, NotifKind.TABLIGH_HALQA -> {
                 val prefs = Prefs(ctx)
@@ -717,7 +794,9 @@ object Notifier {
                 if (date in prefs.quranDoneDates) return
                 val where = "👉 এখান থেকে: ${prefs.quranBookmarkLabel}"
                 if (kind == NotifKind.QURAN_DAILY) {
-                    single("আজকের কুরআন — ${prefs.quranGoal.bn}", Amal.QURAN, gain = true, intro = where, route = "reader", salt = 7)
+                    // v0.29: কুরআন শরীফ হাতে নিয়ে পড়ার উৎসাহ — ঘুরে ঘুরে
+                    single("আজকের কুরআন — ${prefs.quranGoal.bn}", Amal.QURAN, gain = true,
+                        intro = where + "\n\n" + com.istiqamah.app.core.MushafNudge.lineFor(date), route = "reader", salt = 7)
                 } else {
                     cancelExtra(NotifKind.QURAN_DAILY)
                     single(
@@ -798,6 +877,8 @@ object Notifier {
             if (nar) "আল্লাহুম্মা আজিরনি মিনান নার (৭ বার) — ফজর ও মাগরিবের পর কারো সাথে কথা বলার আগে (আবু দাউদ ৫০৭৯; সনদে মতভেদ আছে)।" else null,
             if (AfterPrayerItem.TASBIH in left) "১০ বার সুবহানাল্লাহ, ১০ বার আলহামদুলিল্লাহ, ১০ বার আল্লাহু আকবার — জিহ্বায় দেড়শ, মিজানে দেড় হাজার (আবু দাউদ ৫০৬৫, তিরমিযি ৩৪১০)।" else null,
             if (AfterPrayerItem.KURSI in left) "আয়াতুল কুরসি — প্রতি ফরজ নামাজের পর পড়লে মৃত্যু ছাড়া জান্নাতের কোনো বাধা নেই (নাসায়ি আল-কুবরা, সহিহ)।" else null,
+            // v0.29: সপ্তাহে দুদিন যোহরের পর — নামাজ আর আখলাক দুটোই
+            if (prayer == Prayer.DHUHR) com.istiqamah.app.core.SunnahV29.akhlaqLine(date)?.let { "⚖️ ${it.text} (${it.ref})" } else null,
             "পড়া হলে নিচের বোতামে টিক দিন, বা ট্যাপ করে গুনে গুনে পড়ুন।",
         ).joinToString("\n")
         val actions = left.map { item ->

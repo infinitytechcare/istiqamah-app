@@ -46,7 +46,7 @@ import com.istiqamah.app.engine.Engine
 
 /** v0.17: শরীরের হক — আজকের তিন কাজ, সপ্তাহের হিসাব, ধাপ অনুযায়ী ব্যায়াম, কখন করবেন, দলিল */
 @Composable
-fun BodyScreen(vm: AppVm, onBack: () -> Unit) {
+fun BodyScreen(vm: AppVm, open: (String) -> Unit = {}, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = vm.prefs
@@ -62,6 +62,8 @@ fun BodyScreen(vm: AppVm, onBack: () -> Unit) {
             .verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp),
     ) {
         ScreenHeader("শরীরের হক", "শক্তিশালী মুমিন আল্লাহর কাছে বেশি প্রিয়", onBack)
+        // v0.29: পানি পান
+        PathTile("💧 পানি পান", if (p.waterOn) "আজ ${com.istiqamah.app.core.Bn.num(p.waterGlasses(today))} গ্লাস · ডাক চালু" else "বসে, বিসমিল্লাহ, তিন নিঃশ্বাসে — চাইলে ঘণ্টায় ঘণ্টায় মনে করানো") { open("water") }
 
         // আজকের উৎসাহ
         val proof = Body.proofFor(today)

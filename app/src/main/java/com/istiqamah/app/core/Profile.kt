@@ -93,6 +93,10 @@ data class JamaatSettings(
     val leadMin: Int = 15,
     /** v0.15: ওয়াক্ত ধরে আলাদা — আসরে অল্প, ফজরে/যোহরে বেশি */
     val leads: Map<Prayer, Int> = DEFAULT_LEADS,
+    /** v0.29: জামাত অফিসের সময়ের ভেতরে পড়লে (অফিসেই পড়বেন) — কত মিনিট আগে ডাক; বাসা থেকে মসজিদে গেলে [leads] */
+    val officeLead: Int = 5,
+    /** v0.29: মসজিদের জামাত অফিসের সময়ে পড়লে সেটাকে "অফিসে" ধরা (যেমন শীতে মাগরিব) */
+    val officeAuto: Boolean = true,
 ) {
     fun rule(p: Prayer): JamaatRule = rules[p] ?: DEFAULT_RULES.getValue(p)
     fun lead(p: Prayer): Int = leads[p] ?: leadMin
@@ -128,14 +132,18 @@ object Jamaat {
         gender: Gender,
         settings: JamaatSettings,
         schedule: WorkSchedule,
+        homeDays: Set<LocalDate> = emptySet(),
     ): Map<Pair<LocalDate, Prayer>, JamaatTime> {
         if (gender != Gender.MALE || !settings.enabled) return emptyMap()
         val out = HashMap<Pair<LocalDate, Prayer>, JamaatTime>()
         for ((d, ws) in windowsByDate) for (w in ws) {
-            at(w, settings, schedule)?.let { out[d to w.prayer] = it }
+            at(w, settings, if (d in homeDays) schedule.copy(enabled = false) else schedule)?.let { out[d to w.prayer] = it }
         }
         return out
     }
+
+    /** v0.29: অফিসে না বাসা থেকে — সেই অনুযায়ী জামাতের কত মিনিট আগে ডাক */
+    fun leadFor(t: JamaatTime, p: Prayer, settings: JamaatSettings): Int = if (t.office) settings.officeLead else settings.lead(p)
 
     fun at(w: PrayerWindow, settings: JamaatSettings, schedule: WorkSchedule): JamaatTime? {
         val office = when (w.prayer) {
@@ -145,7 +153,8 @@ object Jamaat {
         }?.let { w.start.toLocalDate().atTime(it).atZone(w.start.zone) }
             ?.takeIf { schedule.isWorkTime(it) && !it.isBefore(w.start) && it.isBefore(w.end) }
         if (office != null) return JamaatTime(office, office = true)
-        return settings.rule(w.prayer).at(w)?.let { JamaatTime(it, office = false) }
+        // v0.29: মসজিদের জামাতের সময়টা অফিসের সময়ের ভেতরে পড়লে (যেমন শীতে অফিস ৬টা, মাগরিব ৫:১৫) — অফিসেই পড়বেন
+        return settings.rule(w.prayer).at(w)?.let { JamaatTime(it, office = settings.officeAuto && schedule.isWorkTime(it)) }
     }
 }
 

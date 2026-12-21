@@ -17,7 +17,7 @@ class SurahFazailTest {
             f.parts.forEach { assertEquals(f.key, f.surah, it.surah); assertTrue(it.from <= it.to) }
         }
         // শুধু দারিমির মাওকুফ বর্ণনাটা হলুদ
-        assertEquals(listOf("baqarah_10"), SurahFazail.ALL.filter { f -> f.proofs.any { it.weak } }.map { it.key })
+        assertEquals(listOf("baqarah_10", "waqiah", "yasin", "rahman"), SurahFazail.ALL.filter { f -> f.proofs.any { it.weak } }.map { it.key })
         assertEquals(10, SurahFazail.byKey("baqarah_10")!!.parts.sumOf { it.to - it.from + 1 })
         assertEquals(AyahRef(2, 285, 286), SurahFazail.byKey("baqarah_last2")!!.parts.single())
         assertTrue(SurahFazail.byKey("kahf_friday")!!.whole && SurahFazail.byKey("baqarah_full")!!.whole)

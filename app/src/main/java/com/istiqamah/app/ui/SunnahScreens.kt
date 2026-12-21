@@ -24,8 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,7 +113,7 @@ internal fun sectionsToShot(title: String, intro: String?, sections: List<SSecti
         add(ShotBlock(sec.heading, 36f, true, 0xFF0F4D3A.toInt(), gap = 12))
         sec.items.forEach { it ->
             it.arabic?.let { a -> add(ShotBlock(a, 36f, rtl = true, color = 0xFF0F4D3A.toInt(), gap = 6)) }
-            add(ShotBlock("• " + it.text, 31f, gap = if (it.ref == null) 12 else 2))
+            add(ShotBlock((if (it.weak) "⚠ দুর্বল — " else "• ") + it.text, 31f, gap = if (it.ref == null) 12 else 2, color = if (it.weak) 0xFF9A6A00.toInt() else 0xFF1F2A24.toInt()))
             it.ref?.let { r -> add(ShotBlock("— $r", 24f, color = 0xFF7A8580.toInt(), gap = 14)) }
         }
         add(ShotBlock("", 10f, gap = 10))
@@ -119,7 +122,11 @@ internal fun sectionsToShot(title: String, intro: String?, sections: List<SSecti
 
 @Composable
 private fun SItemRow(it: SItem) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .background(if (it.weak) Color(0xFFFBF1E0) else Color.Transparent, RoundedCornerShape(10.dp)).padding(if (it.weak) 8.dp else 0.dp),
+    ) {
+        if (it.weak) Text("দুর্বল বর্ণনা — দলিল হিসেবে নয়", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9A6A00))
         it.arabic?.let { a ->
             Text(a, fontFamily = AmiriQuran, fontSize = 21.sp, lineHeight = 40.sp, color = Emerald800, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth())
         }
@@ -128,7 +135,7 @@ private fun SItemRow(it: SItem) {
             Spacer(Modifier.width(6.dp))
             Text(it.text, fontSize = 15.sp, color = Ink, lineHeight = 23.sp)
         }
-        it.ref?.let { r -> Text("— $r", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(start = 14.dp)) }
+        it.ref?.let { r -> Text("— $r", fontSize = 12.sp, color = if (it.weak) Color(0xFF9A6A00) else Muted, modifier = Modifier.padding(start = 14.dp)) }
     }
 }
 
@@ -195,7 +202,15 @@ fun SunnahTopicScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: ()
     Page("${t.emoji} ${t.title}", t.subtitle, onBack) {
         SectionCard { Text(t.intro, fontSize = 16.sp, color = Emerald800, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold) }
         Spacer(Modifier.height(10.dp))
-        Sections(t.sections)
+        val g = when (vm.prefs.gender) { com.istiqamah.app.core.Gender.MALE -> 1; com.istiqamah.app.core.Gender.FEMALE -> 2; else -> 0 }
+        // v0.29: গুনে গুনে পড়ার কাউন্টার
+        if (t.counter.isNotEmpty()) {
+            Button(onClick = { open("sunnahcount:${t.key}") }, modifier = Modifier.fillMaxWidth().height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Emerald700)) { Text("📿 গুনে গুনে পড়ুন") }
+            Spacer(Modifier.height(10.dp))
+        }
+        TopicReminderCard(vm, t.key)
+        Sections(Sunnah.ordered(t.sections, g))
         Column(Modifier.fillMaxWidth().background(SoftGold, RoundedCornerShape(16.dp)).padding(14.dp)) {
             Text("আজ থেকে শুরু", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9A6A00))
             Text(t.today, fontSize = 15.sp, color = Ink, lineHeight = 22.sp)
@@ -204,6 +219,27 @@ fun SunnahTopicScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: ()
         t.related?.let { r -> TextButton(onClick = { open(r) }) { Text("অ্যাপে সম্পর্কিত পাতা ›", color = Emerald700) } }
         ShareShotButton("sunnah-${t.key}") { sectionsToShot("${t.emoji} ${t.title}", t.intro, t.sections) + ShotBlock("আজ থেকে শুরু: " + t.today, 30f, true) }
         Sub(Sunnah.REVIEW)
+    }
+}
+
+// ---------- v0.29: বিষয়ের কাউন্টার ----------
+@Composable
+fun SunnahCountScreen(vm: AppVm, key: String, open: (String) -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val t = Sunnah.byKey(key)?.takeIf { it.counter.isNotEmpty() } ?: run { LaunchedEffect(key) { onBack() }; return }
+    val today = remember { Engine.today(ctx) }
+    val p = vm.prefs
+    val prog = remember(key) { p.wazifaProgress(today, "S:$key") }
+    Page("${t.emoji} ${t.title}", "গুনে গুনে", onBack) {
+        TasbihCounter(
+            steps = t.counter, doneTitle = "আলহামদুলিল্লাহ — পূর্ণ ✓ আল্লাহ কবুল করুন",
+            alreadyDone = "$today|S:$key" in p.dhikrDone,
+            startStep = prog.first, startCount = prog.second,
+            onProgress = { s, c -> p.setWazifaProgress(today, "S:$key", s, c) },
+            onDone = { p.markDhikr(today, "S:$key"); vm.settingsChanged() },
+        )
+        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = { open("sunnah:$key") }) { Text("পুরো পাতা ও দলিল ›", color = Emerald700) }
     }
 }
 

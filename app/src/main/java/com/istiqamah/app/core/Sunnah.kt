@@ -8,8 +8,9 @@ package com.istiqamah.app.core
 // দুর্বল হাদিস দলিল হিসেবে নয়। মাসআলা হানাফি মতে। সবই আলেমের রিভিউয়ের অপেক্ষায়।
 // =====================================================================
 
-data class SItem(val text: String, val ref: String? = null, val arabic: String? = null)
-data class SSection(val heading: String, val items: List<SItem>)
+data class SItem(val text: String, val ref: String? = null, val arabic: String? = null, /** v0.29: দুর্বল বর্ণনা — হলুদ চিহ্ন */ val weak: Boolean = false)
+/** gender: ০ = সবার, ১ = পুরুষের, ২ = নারীর — নিজেরটা আগে দেখানো হয় */
+data class SSection(val heading: String, val items: List<SItem>, val gender: Int = 0)
 
 data class SunnahTopic(
     val key: String,
@@ -24,6 +25,8 @@ data class SunnahTopic(
     val note: String? = null,
     /** অ্যাপের ভেতরের সম্পর্কিত পাতা */
     val related: String? = null,
+    /** v0.29: গুনে গুনে পড়ার ধাপ (খালি = কাউন্টার নেই) */
+    val counter: List<TasbihStep> = emptyList(),
 )
 
 object Sunnah {
@@ -32,7 +35,13 @@ object Sunnah {
 
     const val REVIEW = "সব কিছু আলেমের রিভিউয়ের অপেক্ষায়। নিজের নির্দিষ্ট মাসআলায় নির্ভরযোগ্য আলেমকে জিজ্ঞেস করুন।"
 
-    val ALL: List<SunnahTopic> = listOf(
+    val ALL: List<SunnahTopic> by lazy { BASE + SunnahV29.TOPICS }
+
+    /** নিজের লিঙ্গের অংশ আগে, অন্যটা পরে */
+    fun ordered(sections: List<SSection>, gender: Int): List<SSection> =
+        sections.sortedBy { if (it.gender != 0 && gender != 0 && it.gender != gender) 1 else 0 }
+
+    private val BASE: List<SunnahTopic> = listOf(
         // ---------------- ১. প্রতিদিনের সুন্নত আদব ----------------
         SunnahTopic(
             "adab", "🍽️", "প্রতিদিনের সুন্নত আদব", "খাওয়া, ঘর, টয়লেট, সালাম, হাঁচি, পোশাক, মিসওয়াক",
@@ -452,7 +461,7 @@ object Sunnah {
 
     /** তারিখ অনুযায়ী আজকের একটা সুন্নত — ঘুরে ঘুরে আসে */
     fun tipFor(date: java.time.LocalDate): Pair<SunnahTopic, SItem> {
-        val pool = ALL.filter { it.key in TIP_TOPICS }.flatMap { t -> t.sections.flatMap { sec -> sec.items.filter { it.ref != null }.map { t to it } } }
+        val pool = ALL.filter { it.key in TIP_TOPICS }.flatMap { t -> t.sections.flatMap { sec -> sec.items.filter { it.ref != null && !it.weak }.map { t to it } } }
         return pool[Math.floorMod(date.toEpochDay() * 7 + 3, pool.size.toLong()).toInt()]
     }
 }

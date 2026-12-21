@@ -230,6 +230,8 @@ object Bn {
 
     /** "সোম", "মঙ্গল" … */
     fun weekdayShort(d: LocalDate): String = weekdays[d.dayOfWeek.value - 1].removeSuffix("বার")
+    /** v0.29: সপ্তাহের দিনের নাম — "বৃহস্পতিবার" */
+    fun day(d: java.time.DayOfWeek): String = weekdays[d.value - 1]
 
     /** "ফজরের", "ইশার" — ষষ্ঠী বিভক্তি */
     fun of(word: String): String = if (word.endsWith("া")) word + "র" else word + "ের"

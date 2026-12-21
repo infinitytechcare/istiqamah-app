@@ -88,6 +88,7 @@ fun TodayScreen(vm: AppVm, onOpenContent: (String) -> Unit, open: (String) -> Un
         item { ProfileTodayCard(vm, open) }
         item { RamadanTodayCard(vm, open) }
         if (vm.prefs.quranOn) item { QuranTodayCard(vm, open) }
+        item { V29TodayCard(vm, open) }
 
         // v0.4: আজ ঘরে মোড কেমন — এক নজরে, বদলাতে এক ট্যাপ
         if (vm.prefs.homeModeOn) item {

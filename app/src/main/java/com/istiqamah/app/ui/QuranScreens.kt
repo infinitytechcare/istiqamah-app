@@ -246,6 +246,10 @@ fun QuranTodayCard(vm: AppVm, open: (String) -> Unit) {
             }
             Text("পড়ুন ›", fontSize = 14.sp, color = Emerald700)
         }
+        // v0.29: কুরআন শরীফ (মুসহাফ) হাতে পড়লে — অ্যাপে না পড়লেও আজকের লক্ষ্য পূরণ ধরা
+        if (!done) TextButton(onClick = { Engine.markMushafRead(ctx); vm.settingsChanged() }) {
+            Text("📗 আজ কুরআন শরীফ থেকে পড়েছি ✓", color = Emerald700, fontSize = 14.sp)
+        }
     }
 }
 

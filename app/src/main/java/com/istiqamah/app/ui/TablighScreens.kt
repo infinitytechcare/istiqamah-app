@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -124,7 +125,7 @@ fun WazifaListScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         SectionCard { TSub(Wazifas.NOTE) }
         Spacer(Modifier.height(12.dp))
         list.forEach { w ->
-            val done = Wazifas.doneKey(today, w.id) in p.dhikrDone
+            val done = Wazifas.dayDone(today, w, p.dhikrDone)
             SectionCard(Modifier.clickable { open("wazifa:${w.id}") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -132,6 +133,7 @@ fun WazifaListScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
                         if (w.from.isNotBlank()) TSub(w.from)
                         Text(w.items.joinToString(" · ") { "${Bn.num(it.count)} ${it.text}" }, fontSize = 14.sp, color = Ink, lineHeight = 21.sp)
                         if (w.times.isNotEmpty()) TSub("ডাক: " + w.times.joinToString(", ") { Bn.time(it) })
+                        Wazifas.status(today, w, p.dhikrDone)?.let { Text("আজ: $it", fontSize = 13.sp, color = Emerald700) }
                     }
                     TextButton(onClick = { editing = w }, contentPadding = TightPad) { Text("বদলান", color = Emerald700, maxLines = 1) }
                 }
@@ -235,21 +237,109 @@ internal fun WazifaEditor(start: Wazifa, isNew: Boolean, onSave: (Wazifa) -> Uni
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WazifaScreen(vm: AppVm, id: String, open: (String) -> Unit, onBack: () -> Unit) {
+private fun JorCard(s: TablighSettings, today: LocalDate, set: (TablighSettings) -> Unit) {
+    val ctx = LocalContext.current
+    var adding by remember { mutableStateOf(false) }
+    SectionCard {
+        THead("📅 জোড় ও ইজতেমা")
+        TSub("তিন মাসি জোড়, বিশ্ব ইজতেমা, তিন চিল্লার সাথীদের ৫ দিনের জোড় — তারিখ লিখে রাখুন। এক সপ্তাহ আগে, আগের রাতে আর রওনার দিন মনে করাবে; সেই দিনগুলোতে অফিস, গ্যাস, ব্যায়াম আর বাড়ির রুটিনের ডাক চুপ।")
+        s.jors.forEach { e ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(e.title + (e.place.trim().takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+                    TSub("${Bn.date(e.start)} ${e.from.bn} বাদ · ${Bn.num(e.days)} দিন · " + if (e.end.isBefore(today)) "শেষ হয়েছে" else Tabligh.jorCountdown(e, today))
+                }
+                TextButton(onClick = { set(s.copy(jors = s.jors.filter { it.id != e.id })) }, contentPadding = TightPad) { Text("মুছুন", color = Muted) }
+            }
+        }
+        if (!adding && s.jors.size < Tabligh.MAX_JOR) TextButton(onClick = { adding = true }) { Text("+ তারিখ যোগ করুন", color = Emerald700) }
+        if (adding) {
+            var kind by remember { mutableStateOf(com.istiqamah.app.core.JorKind.QUARTERLY) }
+            var start by remember { mutableStateOf(today.plusDays(14)) }
+            var from by remember { mutableStateOf(Prayer.ASR) }
+            var days by remember { mutableIntStateOf(kind.defDays) }
+            var place by remember { mutableStateOf("") }
+            var name by remember { mutableStateOf("") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.istiqamah.app.core.JorKind.entries.forEach { k -> Chip(kind == k, k.bn) { kind = k; days = k.defDays } }
+            }
+            if (kind == com.istiqamah.app.core.JorKind.OTHER) androidx.compose.material3.OutlinedTextField(
+                value = name, singleLine = true, modifier = Modifier.fillMaxWidth(), onValueChange = { name = it.take(40) }, label = { Text("নাম") })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("শুরু: ${Bn.date(start)}", fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    android.app.DatePickerDialog(ctx, { _, y, mo, da -> start = LocalDate.of(y, mo + 1, da) }, start.year, start.monthValue - 1, start.dayOfMonth).show()
+                }) { Text("বদলান", color = Emerald700) }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(Prayer.FAJR, Prayer.ASR, Prayer.MAGHRIB).forEach { pr -> Chip(from == pr, "${pr.bn} বাদ") { from = pr } }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("কত দিন: ${Bn.num(days)}", fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
+                TextButton(onClick = { days = (days - 1).coerceAtLeast(1) }) { Text("−", fontSize = 20.sp, color = Emerald700) }
+                TextButton(onClick = { days = (days + 1).coerceAtMost(40) }) { Text("+", fontSize = 20.sp, color = Emerald700) }
+            }
+            androidx.compose.material3.OutlinedTextField(
+                value = place, singleLine = true, modifier = Modifier.fillMaxWidth(), onValueChange = { place = it.take(40) },
+                label = { Text("কোথায় (ঐচ্ছিক) — যেমন টঙ্গী, জেলা মারকাজ") })
+            Row {
+                Button(onClick = {
+                    val e = com.istiqamah.app.core.JorEvent(System.currentTimeMillis().toString(36), kind, start, from, days, place.trim(), name.trim())
+                    set(s.copy(jors = (s.jors + e).sortedBy { it.start }.take(Tabligh.MAX_JOR))); adding = false
+                }, colors = ButtonDefaults.buttonColors(containerColor = Emerald700)) { Text("রাখুন") }
+                TextButton(onClick = { adding = false }) { Text("বাদ দিন", color = Muted) }
+            }
+        }
+    }
+}
+
+@Composable
+fun WazifaScreen(vm: AppVm, route: String, open: (String) -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val p = vm.prefs
+    // v0.29: "id" বা "id:বেলা"
+    val id = route.substringBefore(':')
     val w = remember(id) { p.wazifas.firstOrNull { it.id == id } } ?: run { LaunchedEffect(id) { onBack() }; return }
     val today = remember { Engine.today(ctx) }
-    val key = Wazifas.doneKey(today, w.id)
-    val prog = remember(id) { p.wazifaProgress(today, w.id) }
+    var sv by remember { mutableIntStateOf(0) }
+    var session by remember(id) {
+        mutableIntStateOf(route.substringAfter(':', "").toIntOrNull()?.coerceIn(0, Wazifas.sessionCount(w) - 1)
+            ?: Wazifas.currentSession(today, w, java.time.LocalTime.now(), p.dhikrDone))
+    }
+    val names = remember(id) { Wazifas.sessionNames(w) }
+    val multi = w.times.size > 1
     TPage(w.title, w.from.ifBlank { "উস্তাদের দেওয়া আমল" }, onBack) {
-        TasbihCounter(
-            steps = w.steps(), doneTitle = "আলহামদুলিল্লাহ — আজকের ${w.title} পূর্ণ ✓", alreadyDone = key in p.dhikrDone,
-            startStep = prog.first, startCount = prog.second,
-            onProgress = { s, c -> p.setWazifaProgress(today, w.id, s, c) },
-            onDone = { p.markDhikr(today, "W:${w.id}"); vm.settingsChanged() },
-        )
+        if (multi) {
+            // প্রতি বেলার আলাদা গোনা
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                names.forEachIndexed { j, n ->
+                    val d = remember(sv) { Wazifas.sessionDone(today, w, j, p.dhikrDone) }
+                    FilterChip(selected = session == j, onClick = { session = j }, label = { Text(n + if (d) " ✓" else "") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        key(session) {
+            val pid = Wazifas.progId(w, session)
+            val prog = remember(session) { p.wazifaProgress(today, pid) }
+            val label = if (multi) "${names.getOrElse(session) { "" }}ের " else "আজকের "
+            TasbihCounter(
+                steps = w.steps(), doneTitle = "আলহামদুলিল্লাহ — $label${w.title} পূর্ণ ✓",
+                alreadyDone = if (multi) Wazifas.sessionDone(today, w, session, p.dhikrDone) else Wazifas.doneKey(today, w.id) in p.dhikrDone,
+                startStep = prog.first, startCount = prog.second,
+                onProgress = { s, c -> p.setWazifaProgress(today, pid, s, c) },
+                onDone = {
+                    if (multi) {
+                        p.markDhikr(today, "W:${w.id}#$session")
+                        if (Wazifas.dayDone(today, w, p.dhikrDone)) p.markDhikr(today, "W:${w.id}")
+                    } else p.markDhikr(today, "W:${w.id}")
+                    sv++; vm.settingsChanged()
+                },
+            )
+        }
         Spacer(Modifier.height(12.dp))
         SectionCard {
             THead("পুরো আমল")
@@ -433,6 +523,34 @@ fun TablighScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
+        // v0.29: সাপ্তাহিক শবগুজারি
+        SectionCard {
+            THead("🌙 সাপ্তাহিক শবগুজারি")
+            TSub("মসজিদে রাত কাটানো — সাধারণত বৃহস্পতিবার (জুমার রাত): আসর বা মাগরিব থেকে বয়ান, রাতে মসজিদে থাকা, ফজরের পর ছোট বয়ান, ইশরাক পড়ে শেষ।")
+            Text("কোন দিন: ${dayBn(s.shabDay)}", fontSize = 14.sp, color = Ink)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                DAYS.forEach { (d, n) -> Chip(s.shabDay == d, n) { set(s.copy(shabDay = if (s.shabDay == d) null else d)) } }
+            }
+            if (s.shabDay != null) {
+                Text("কখন থেকে", fontSize = 14.sp, color = Ink)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(Prayer.ASR, Prayer.MAGHRIB).forEach { pr -> Chip(s.shabFrom == pr, "${pr.bn} বাদ") { set(s.copy(shabFrom = pr)) } }
+                }
+                var place by remember { mutableStateOf(s.shabPlace) }
+                androidx.compose.material3.OutlinedTextField(
+                    value = place, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    onValueChange = { place = it; set(s.copy(shabPlace = it)) },
+                    label = { Text("কোন মসজিদে (ঐচ্ছিক)") },
+                )
+                Text(Tabligh.shabWhen(s), fontSize = 14.sp, color = Emerald700, modifier = Modifier.padding(top = 6.dp))
+                TSub("ডাক: সেদিন যোহরের পর মনে করানো, রওনার ৩০ মিনিট আগে, আর পরদিন সকালে \"ইশরাক পড়ে ফিরুন\"। সে রাতে বাড়ির রুটিনের ডাক (রাতের খাবার, ঘুম, ঘরে তালিম, পানি…) চুপ থাকবে।")
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        // v0.29: জোড় ও ইজতেমা
+        JorCard(s, today) { set(it) }
+        Spacer(Modifier.height(12.dp))
+        PathTile("📣 সুন্নত তরিকায় দাওয়াত", "মুসলমান ভাইকে ও অমুসলিমকে — নবী করিম ﷺ ও সাহাবিদের পদ্ধতি, দিমাদ রা.-এর ঘটনা") { open("sunnah:dawah") }
         SectionCard {
             THead("দৈনিক কাজের ডাক")
             PrayerPick("মসজিদে মাশওয়ারা — কোন নামাজের পর", s.mashwaraAfter) { set(s.copy(mashwaraAfter = it)) }

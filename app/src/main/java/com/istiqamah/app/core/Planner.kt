@@ -193,7 +193,21 @@ enum class NotifKind(val isPrayer: Boolean, val priority: Int) {
     /** আযানের জবাব দেওয়ার উৎসাহ — প্রতি ওয়াক্ত শুরুতে (ঐচ্ছিক) */
     ADHAN_REPLY(false, 1),
     /** আজকের সুন্নত / সীরাতের ঘটনা — দিনে একবার (ঐচ্ছিক) */
-    SUNNAH_DAILY(false, 1);
+    SUNNAH_DAILY(false, 1),
+
+    // ---- v0.29 ----
+    /** রাতের সূরা: মুলক (০), ওয়াকিয়া (১) */
+    SURAH_NIGHT(false, 2),
+    /** ফজর ও আসরের পর ৩ বার ইস্তিগফার: ফজর (০), আসর (১) */
+    ISTIGHFAR_3(false, 2),
+    /** পানি পান — slot = দিনের কততম ডাক */
+    WATER(false, 1),
+    /** শবগুজারি: দুপুর (০), রওনা (১), ইশরাক (২) */
+    TABLIGH_SHAB(false, 3),
+    /** জোড়/ইজতেমা: সপ্তাহ আগে (০), আগের দিন (১), রওনা (২) — slot = ধাপ + ৩ × ইভেন্টের ক্রম (সর্বোচ্চ ৬টা ইভেন্ট) */
+    TABLIGH_JOR(false, 2),
+    /** বিপদের আমল — চালু থাকা পর্যন্ত দিনে একবার */
+    HARDSHIP(false, 1);
 
     val isHomeNudge: Boolean get() = this == HOME_NUDGE_1 || this == HOME_NUDGE_2 || this == HOME_NUDGE_3
 
@@ -223,7 +237,7 @@ data class PlannedNotif(
      * স্লট ০ হলে সর্বোচ্চ ≈ ১ কোটি (আগের মতোই); স্লট থাকলে ১০ কোটির গুণিতক যোগ — স্নুজ (২ কোটি) ও
      * পুরো পর্দার (৩ কোটি) অফসেটের সাথে মেলে না।
      */
-    val id: Int get() = slot.coerceIn(0, 9) * 100_000_000 + ((date.toEpochDay() % 10_000).toInt() * 1000) + ((prayer?.ordinal ?: 9) * 100) + kind.ordinal
+    val id: Int get() = slot.coerceIn(0, 20) * 100_000_000 + ((date.toEpochDay() % 10_000).toInt() * 1000) + ((prayer?.ordinal ?: 9) * 100) + kind.ordinal
 }
 
 /** নামাজের বাইরের রিমাইন্ডারগুলোর চালু/বন্ধ ও সময় */
@@ -302,6 +316,14 @@ data class ExtraReminders(
     val adhanReply: Set<Prayer> = emptySet(),
     /** v0.28: আজকের সুন্নত/সীরাতের ঘটনা — দিনে একবার (null = বন্ধ) */
     val sunnahDailyAt: LocalTime? = null,
+    /** v0.29: ফজর ও আসরের পর তিনবার ইস্তিগফার */
+    val istighfar3: Boolean = false,
+    /** v0.29: রাতের সূরা — ০ = মুলক (ইশার পর), ১ = ওয়াকিয়া (মাগরিবের পর) */
+    val surahNight: Set<Int> = emptySet(),
+    /** v0.29: পানি পানের ডাক (null = বন্ধ) */
+    val water: WaterSettings? = null,
+    /** v0.29: বিপদের আমল — দিনে একবার (null = বন্ধ) */
+    val hardshipAt: LocalTime? = null,
 )
 
 data class PlannerInput(
@@ -327,6 +349,8 @@ data class PlannerInput(
     val leadMin: Long = 15,
     /** v0.15: ওয়াক্ত ধরে জামাতের কত আগে ডাক (না থাকলে [leadMin]) */
     val leads: Map<Prayer, Long> = emptyMap(),
+    /** v0.29: অফিসে জামাত হলে কত মিনিট আগে (null = [leads]) */
+    val officeLead: Long? = null,
     /** v0.15: "এখনই যাচ্ছি" চাপার পর এই সময় পর্যন্ত কড়া ডাক চুপ */
     val goingUntil: Map<Pair<LocalDate, Prayer>, ZonedDateTime> = emptyMap(),
     /** (মহিলা) বিরতি শুরুর তারিখ; null = বিরতি নেই */
@@ -379,7 +403,9 @@ object Planner {
                     if (jam != null && NotifKind.N1_LOSS in ks) ks + NotifKind.JAMAAT_MISSED else ks
                 }
                 // পুরুষ: জামাতের lead মিনিট আগে (ওয়াক্ত শুরুর আগে নয়); মহিলা/জামাত নেই: ওয়াক্ত শুরুতে
-                val n1 = jam?.minusMinutes(input.leads[w.prayer] ?: input.leadMin)?.let { if (it.isBefore(w.start)) w.start else it } ?: w.start
+                val jamOffice = input.jamaat[date to w.prayer]?.office == true
+                val lead = if (jamOffice && input.officeLead != null) input.officeLead else input.leads[w.prayer] ?: input.leadMin
+                val n1 = jam?.minusMinutes(lead)?.let { if (it.isBefore(w.start)) w.start else it } ?: w.start
                 val n3 = w.end.minusMinutes(LAST_CALL_BEFORE_END_MIN)
                 val n2 = w.start.plus(Duration.ofSeconds(w.length.seconds * 4 / 10))
                 val n1Loss = n1.plusMinutes(FOLLOW_UP_MIN)
@@ -426,9 +452,11 @@ object Planner {
             out += routineFor(date, windows, input.extras).filter { it.fireAt.isAfter(input.now) }
             out += forbiddenFor(date, windows, input.extras).filter { it.fireAt.isAfter(input.now) }
             out += lifeExtrasFor(date, windows, input).filter { it.fireAt.isAfter(input.now) }
+            out += V29.plan(date, windows, input).filter { it.fireAt.isAfter(input.now) }
             reportFor(date, windows, input.extras)?.takeIf { it.fireAt.isAfter(input.now) }?.let { out += it }
         }
-        return out.sortedBy { it.fireAt }
+        // v0.29: শবগুজারি/জোড়ের সময় বাড়ির রুটিন চুপ
+        return V29.quietFilter(out, input).sortedBy { it.fireAt }
     }
 
     /**
@@ -689,7 +717,7 @@ object Planner {
         ex.ilmAt?.let { t -> out += PlannedNotif(date, null, NotifKind.ILM_DAILY, date.atTime(t).atZone(w.getValue(Prayer.FAJR).start.zone)) }
         val zone = w.getValue(Prayer.FAJR).start.zone
         // v0.20: আল্লাহর রাস্তায় বের হওয়ার দিনগুলোতে অফিস, গ্যাস আর ব্যায়ামের ডাক চুপ
-        val away = Tabligh.inKhuruj(ex.tabligh, date)
+        val away = Tabligh.inKhuruj(ex.tabligh, date) || Tabligh.inJor(ex.tabligh, date) != null
         if (!away) out += Rizq.plan(date, ex.workSchedule, ex.work, ex.dayOverrides[date] ?: DayOverride.AUTO, zone)
         if (!away) ex.gas?.let { out += Daily.gasPlan(date, it, zone) }
         out += Wazifas.plan(date, ex.wazifas, zone)

@@ -70,12 +70,49 @@ object Wazifas {
         val out = ArrayList<PlannedNotif>()
         list.take(3).forEachIndexed { i, w ->
             if (doneKey(date, w.id) in done) return@forEachIndexed
-            w.times.take(3).forEachIndexed { j, t -> out += PlannedNotif(date, null, NotifKind.WAZIFA, date.atTime(t).atZone(zone), slot = i * 3 + j) }
+            w.times.take(3).forEachIndexed { j, t -> if (sessionKey(date, w.id, j) !in done) out += PlannedNotif(date, null, NotifKind.WAZIFA, date.atTime(t).atZone(zone), slot = i * 3 + j) }
         }
         return out
     }
 
     fun doneKey(date: LocalDate, id: String) = "$date|W:$id"
+
+    // ---------- v0.29: দিনে একাধিক বেলা (সকাল-সন্ধ্যা…) — প্রতি বেলার আলাদা গোনা ----------
+    /** এক বেলার "পূর্ণ" চিহ্ন */
+    fun sessionKey(date: LocalDate, id: String, j: Int) = "$date|W:$id#$j"
+
+    /** বেলার নাম — সময় দেখে (সকাল/দুপুর/সন্ধ্যা/রাত); একই নাম দুবার হলে ১ম/২য় */
+    fun sessionNames(w: Wazifa): List<String> {
+        val raw = w.times.map { Medicine.bela(it) }
+        return raw.mapIndexed { i, n -> if (raw.count { it == n } > 1) "$n-${Bn.num(raw.take(i + 1).count { it == n })}" else n }
+    }
+
+    /** বেলা কয়টা — সময় না থাকলে ১ */
+    fun sessionCount(w: Wazifa) = w.times.size.coerceIn(1, 3)
+
+    fun sessionDone(date: LocalDate, w: Wazifa, j: Int, done: Set<String>) =
+        doneKey(date, w.id) in done || sessionKey(date, w.id, j) in done
+
+    /** সব বেলা শেষ? */
+    fun dayDone(date: LocalDate, w: Wazifa, done: Set<String>) =
+        doneKey(date, w.id) in done || (w.times.size > 1 && (0 until sessionCount(w)).all { sessionKey(date, w.id, it) in done })
+
+    /** "সকাল ✓ · সন্ধ্যা বাকি" — একাধিক বেলা হলে */
+    fun status(date: LocalDate, w: Wazifa, done: Set<String>): String? {
+        if (w.times.size < 2) return null
+        return sessionNames(w).mapIndexed { j, n -> n + if (sessionDone(date, w, j, done)) " ✓" else " বাকি" }.joinToString(" · ")
+    }
+
+    /** এখন কোন বেলা — যেটার সময় পার হয়েছে আর বাকি, নইলে প্রথম বাকিটা */
+    fun currentSession(date: LocalDate, w: Wazifa, now: LocalTime, done: Set<String>): Int {
+        if (w.times.size < 2) return 0
+        val pending = (0 until sessionCount(w)).filter { !sessionDone(date, w, it, done) }
+        if (pending.isEmpty()) return w.times.indices.last { !w.times[it].isAfter(now) }.coerceAtLeast(0)
+        return pending.lastOrNull { !w.times[it].isAfter(now) } ?: pending.first()
+    }
+
+    /** ধাপের অগ্রগতির চাবি — বেলা থাকলে "id#j" */
+    fun progId(w: Wazifa, j: Int) = if (w.times.size > 1) "${w.id}#$j" else w.id
 
     /** ডাক বাজলে কোন ওজিফা — slot থেকে */
     fun bySlot(list: List<Wazifa>, slot: Int): Wazifa? = list.take(3).getOrNull(slot / 3)
@@ -123,7 +160,36 @@ data class TablighSettings(
     val halqaDay: DayOfWeek? = null,
     val halqaAfter: Prayer = Prayer.FAJR,
     val halqaPlace: String = "",
+    /** v0.29: সাপ্তাহিক শবগুজারি — দিন (null = বন্ধ; সাধারণত বৃহস্পতিবার = জুমার রাত), আসর বা মাগরিব থেকে, কোন মসজিদে */
+    val shabDay: DayOfWeek? = null,
+    val shabFrom: Prayer = Prayer.ASR,
+    val shabPlace: String = "",
+    /** v0.29: জোড় ও ইজতেমার তারিখগুলো */
+    val jors: List<JorEvent> = emptyList(),
 )
+
+/** v0.29: জোড়/ইজতেমার ধরন — দিনের সংখ্যা শুধু শুরুর প্রস্তাব, নিজে বদলানো যায় */
+enum class JorKind(val bn: String, val defDays: Int) {
+    QUARTERLY("তিন মাসি জোড়", 2),
+    IJTEMA("বিশ্ব ইজতেমা", 3),
+    SATHI_3C("তিন চিল্লার সাথীদের জোড়", 5),
+    OLD_SATHI("পুরনো সাথীদের জোড়", 3),
+    OTHER("অন্য জোড়/ইজতেমা", 1),
+}
+
+data class JorEvent(
+    val id: String,
+    val kind: JorKind,
+    val start: LocalDate,
+    /** কোন নামাজ থেকে শুরু (আসর বাদ / মাগরিব বাদ / ফজর বাদ) */
+    val from: Prayer = Prayer.ASR,
+    val days: Int = kind.defDays,
+    val place: String = "",
+    val name: String = "",
+) {
+    val title: String get() = name.trim().ifBlank { kind.bn }
+    val end: LocalDate get() = start.plusDays((days.coerceIn(1, 40) - 1).toLong())
+}
 
 object Tabligh {
     /** নামাজের পর ডাক — জামাত থাকলে জামাতের এত মিনিট পরে, নইলে ওয়াক্ত শুরুর এত মিনিট পরে */
@@ -153,6 +219,59 @@ object Tabligh {
         else -> null
     }
 
+    // ---------- v0.29: শবগুজারি ----------
+    /** এই তারিখে কি শবগুজারি শুরু (রাত কাটিয়ে পরদিন ইশরাক পর্যন্ত) */
+    fun isShabDay(s: TablighSettings?, date: LocalDate): Boolean = s != null && s.enabled && s.shabDay != null && date.dayOfWeek == s.shabDay
+
+    /** "বৃহস্পতিবার আসর বাদ বড় মসজিদে — শুক্রবার ইশরাক পর্যন্ত" */
+    fun shabWhen(s: TablighSettings): String {
+        val d = s.shabDay ?: return ""
+        val place = s.shabPlace.trim().let { if (it.isBlank()) "" else " " + ("$it মসজিদে").replace("মসজিদ মসজিদে", "মসজিদে") }
+        return "${Bn.day(d)} ${s.shabFrom.bn} বাদ$place — ${Bn.day(d.plus(1))} ইশরাক পর্যন্ত"
+    }
+
+    /** শবগুজারির শুরু (নামাজের জামাত/ওয়াক্ত) আর শেষ (পরদিন ইশরাক) */
+    fun shabSpan(date: LocalDate, s: TablighSettings, today: Map<Prayer, PrayerWindow>, tomorrow: Map<Prayer, PrayerWindow>?,
+                 jamaat: Map<Pair<LocalDate, Prayer>, JamaatTime>, ishraqMin: Int): Pair<ZonedDateTime, ZonedDateTime>? {
+        val w = today[s.shabFrom] ?: return null
+        val start = jamaat[date to s.shabFrom]?.at ?: w.start
+        val end = (tomorrow?.get(Prayer.FAJR)?.end ?: w.start.plusHours(16)).plusMinutes(ishraqMin.toLong() + 10)
+        return start to end
+    }
+
+    /** জোড় চলছে কি না (সেদিন বাড়ির রুটিন চুপ) */
+    fun inJor(s: TablighSettings?, date: LocalDate): JorEvent? =
+        if (s == null || !s.enabled) null else s.jors.firstOrNull { !date.isBefore(it.start) && !date.isAfter(it.end) }
+
+    /** সামনের সবচেয়ে কাছের জোড় (আজসহ, শেষ না হওয়া) */
+    fun nextJor(s: TablighSettings?, today: LocalDate): JorEvent? =
+        s?.takeIf { it.enabled }?.jors?.filter { !it.end.isBefore(today) }?.minByOrNull { it.start }
+
+    /** "আর ১২ দিন" / "আজ থেকে" / "চলছে — ৩য় দিন" */
+    fun jorCountdown(e: JorEvent, today: LocalDate): String {
+        val d = java.time.temporal.ChronoUnit.DAYS.between(today, e.start)
+        return when {
+            d > 1 -> "আর ${Bn.num(d.toInt())} দিন"
+            d == 1L -> "আগামীকাল"
+            d == 0L -> "আজ ${e.from.bn} বাদ থেকে"
+            else -> "চলছে — দিন ${Bn.num((-d + 1).toInt())}"
+        }
+    }
+
+    const val MAX_JOR = 6
+
+    fun encodeJors(l: List<JorEvent>): String = l.take(MAX_JOR).joinToString("\n") {
+        listOf(it.id, it.kind.name, it.start, it.from.name, it.days, it.place.replace("|", " ").replace("\n", " "), it.name.replace("|", " ").replace("\n", " ")).joinToString("|")
+    }
+
+    fun decodeJors(s: String?): List<JorEvent> = s.orEmpty().lines().mapNotNull { line ->
+        val f = line.split('|')
+        if (f.size < 7) return@mapNotNull null
+        runCatching {
+            JorEvent(f[0], JorKind.valueOf(f[1]), LocalDate.parse(f[2]), Prayer.valueOf(f[3]), f[4].toInt().coerceIn(1, 40), f[5], f[6])
+        }.getOrNull()
+    }.sortedBy { it.start }
+
     fun isHalqaDay(s: TablighSettings, date: LocalDate): Boolean = s.halqaDay != null && date.dayOfWeek == s.halqaDay
 
     /** "ফজর বাদ কৌতুলি মসজিদে" */
@@ -160,6 +279,11 @@ object Tabligh {
         val place = s.halqaPlace.trim().let { if (it.isBlank()) "" else " " + ("$it মসজিদে").replace("মসজিদ মসজিদে", "মসজিদে") }
         return "${s.halqaAfter.bn} বাদ$place"
     }
+
+    /** শবগুজারির পরদিন সূর্যোদয়ের কত পরে "ইশরাক পড়ে ফিরুন" */
+    const val SHAB_ISHRAQ_AFTER_SUNRISE = 15L
+    /** জোড়ের দিন শুরুর নামাজের কত আগে রওনার ডাক */
+    const val JOR_LEAVE_BEFORE_MIN = 120L
 
     /** আগের রাতে ইশার কত পরে */
     const val HALQA_EVE_AFTER_ISHA_MIN = 60L
@@ -209,6 +333,23 @@ object Tabligh {
                 w[Prayer.ISHA]?.let { out += PlannedNotif(date, null, NotifKind.TABLIGH_HALQA, it.start.plusMinutes(HALQA_EVE_AFTER_ISHA_MIN), slot = 0) }
             if (isHalqaDay(s, date))
                 w[s.halqaAfter]?.let { out += PlannedNotif(date, null, NotifKind.TABLIGH_HALQA, (jamaat[date to s.halqaAfter]?.at ?: it.start).minusMinutes(10), slot = 1) }
+        }
+        // v0.29: শবগুজারি — দুপুরে মনে করানো (slot 0), রওনার আগে (slot 1); ইশরাকের ডাক পরদিন সকালে (slot 2)
+        if (isShabDay(s, date) && !away) {
+            w[Prayer.DHUHR]?.let { out += PlannedNotif(date, null, NotifKind.TABLIGH_SHAB, (jamaat[date to Prayer.DHUHR]?.at ?: it.start).plusMinutes(30), slot = 0) }
+            w[s.shabFrom]?.let { out += PlannedNotif(date, null, NotifKind.TABLIGH_SHAB, (jamaat[date to s.shabFrom]?.at ?: it.start).minusMinutes(30), slot = 1) }
+        }
+        if (s.shabDay != null && date.minusDays(1).dayOfWeek == s.shabDay && !inKhuruj(s, date.minusDays(1))) {
+            w[Prayer.FAJR]?.let { out += PlannedNotif(date, null, NotifKind.TABLIGH_SHAB, it.end.plusMinutes(SHAB_ISHRAQ_AFTER_SUNRISE), slot = 2) }
+        }
+        // v0.29: জোড়/ইজতেমা — এক সপ্তাহ আগে, আগের দিন রাতে, রওনার দিন (slot = ধাপ + ৩ × ক্রম)
+        s.jors.take(MAX_JOR).forEachIndexed { i, e ->
+            if (date == e.start.minusDays(7)) out += PlannedNotif(date, null, NotifKind.TABLIGH_JOR, date.atTime(KHURUJ_EVE_AT).atZone(zone), slot = 3 * i)
+            if (date == e.start.minusDays(1)) out += PlannedNotif(date, null, NotifKind.TABLIGH_JOR, date.atTime(KHURUJ_EVE_AT).atZone(zone), slot = 3 * i + 1)
+            if (date == e.start) {
+                val at = w[e.from]?.let { (jamaat[date to e.from]?.at ?: it.start).minusMinutes(JOR_LEAVE_BEFORE_MIN) } ?: date.atTime(KHURUJ_DAY_AT).atZone(zone)
+                out += PlannedNotif(date, null, NotifKind.TABLIGH_JOR, at, slot = 3 * i + 2)
+            }
         }
         s.khurujStart?.let { start ->
             if (date == start.minusDays(1)) out += PlannedNotif(date, null, NotifKind.TABLIGH_KHURUJ, date.atTime(KHURUJ_EVE_AT).atZone(zone), slot = 0)

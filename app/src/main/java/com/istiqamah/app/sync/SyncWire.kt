@@ -124,6 +124,7 @@ object SyncWire {
         .put("officeDhuhr", t(j.officeDhuhr)).put("officeAsr", t(j.officeAsr))
         .put("leadMin", j.leadMin)
         .put("leads", JSONObject().also { l -> Prayer.entries.forEach { p -> l.put(p.name, j.lead(p)) } })
+        .put("olead", j.officeLead).put("oauto", j.officeAuto)
         .put("rules", JSONObject().also { r ->
             Prayer.entries.forEach { p ->
                 val x = j.rule(p)
@@ -144,6 +145,8 @@ object SyncWire {
             officeAsr = if (j.has("officeAsr")) j.time("officeAsr") else def.officeAsr,
             leadMin = j.optInt("leadMin", def.leadMin).coerceIn(0, 60),
             leads = j.optJSONObject("leads")?.let { l -> Prayer.entries.associateWith { p -> l.optInt(p.name, def.lead(p)).coerceIn(0, 60) } } ?: def.leads,
+            officeLead = j.optInt("olead", def.officeLead).coerceIn(0, 60),
+            officeAuto = j.optBoolean("oauto", def.officeAuto),
         )
     }
 

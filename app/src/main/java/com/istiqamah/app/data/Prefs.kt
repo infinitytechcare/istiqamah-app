@@ -187,7 +187,40 @@ class Prefs(context: Context) {
             sunDays = sunDays,
             adhanReply = adhanReply,
             sunnahDailyAt = if (sunnahDailyOn) sunnahDailyAt else null,
+            istighfar3 = istighfar3On,
+            surahNight = surahNight,
+            water = if (waterOn) waterSettings else null,
+            hardshipAt = if (hardshipOn) hardshipAt else null,
         )
+
+    // ---------- v0.29 ----------
+    var istighfar3On: Boolean
+        get() = sp.getBoolean("istighfar3", false)
+        set(v) = sp.edit().putBoolean("istighfar3", v).apply()
+    /** রাতের সূরার ডাক: ০ = মুলক, ১ = ওয়াকিয়া */
+    var surahNight: Set<Int>
+        get() = (sp.getString("surah_night", "") ?: "").split(',').mapNotNull { it.toIntOrNull()?.takeIf { n -> n in 0..1 } }.toSet()
+        set(v) = sp.edit().putString("surah_night", v.sorted().joinToString(",")).apply()
+    var waterOn: Boolean
+        get() = sp.getBoolean("water_on", false)
+        set(v) = sp.edit().putBoolean("water_on", v).apply()
+    var waterSettings: com.istiqamah.app.core.WaterSettings
+        get() = com.istiqamah.app.core.WaterSettings(
+            sp.getInt("water_every", 60),
+            LocalTime.of(sp.getInt("water_fh", 7), sp.getInt("water_fm", 0)),
+            LocalTime.of(sp.getInt("water_th", 22), sp.getInt("water_tm", 0)),
+        )
+        set(v) = sp.edit().putInt("water_every", v.everyMin).putInt("water_fh", v.from.hour).putInt("water_fm", v.from.minute)
+            .putInt("water_th", v.to.hour).putInt("water_tm", v.to.minute).apply()
+    /** আজ কয় গ্লাস — শুধু আজকেরটা রাখা */
+    fun waterGlasses(d: LocalDate): Int = sp.getString("water_g", "")!!.split('|').let { if (it.size == 2 && it[0] == d.toString()) it[1].toIntOrNull() ?: 0 else 0 }
+    fun setWaterGlasses(d: LocalDate, n: Int) = sp.edit().putString("water_g", "$d|${n.coerceIn(0, 40)}").apply()
+    var hardshipOn: Boolean
+        get() = sp.getBoolean("hardship_on", false)
+        set(v) = sp.edit().putBoolean("hardship_on", v).apply()
+    var hardshipAt: LocalTime
+        get() = LocalTime.of(sp.getInt("hardship_h", 21), sp.getInt("hardship_m", 0))
+        set(v) = sp.edit().putInt("hardship_h", v.hour).putInt("hardship_m", v.minute).apply()
 
     // ---------- v0.28 ----------
     /** আযানের জবাবের উৎসাহ — কোন ওয়াক্তে */
@@ -822,7 +855,17 @@ class Prefs(context: Context) {
 
     val jamaatSettings: JamaatSettings
         get() = JamaatSettings(jamaatOn, Prayer.entries.associateWith { jamaatRule(it) }, officeDhuhr, officeAsr, jamaatLead,
-            leads = Prayer.entries.associateWith { jamaatLeadFor(it) })
+            leads = Prayer.entries.associateWith { jamaatLeadFor(it) }, officeLead = officeLead, officeAuto = officeAuto)
+
+    /** v0.29: অফিসে জামাত হলে কত মিনিট আগে ডাক */
+    var officeLead: Int
+        get() = sp.getInt("office_lead", 5)
+        set(v) = sp.edit().putInt("office_lead", v.coerceIn(0, 60)).apply()
+    var officeAuto: Boolean
+        get() = sp.getBoolean("office_auto", true)
+        set(v) = sp.edit().putBoolean("office_auto", v).apply()
+    /** "আজ ঘরে" বাছা দিনগুলো — সেদিন অফিসের জামাত নয় */
+    val homeDays: Set<LocalDate> get() = overrides.filterValues { it == com.istiqamah.app.core.DayOverride.HOME }.keys
 
     /** (মহিলা) বিরতি শুরুর তারিখ; null = নেই */
     var pausedFrom: LocalDate?
@@ -1199,6 +1242,10 @@ class Prefs(context: Context) {
                 halqaDay = day("tb_halqa_d"),
                 halqaAfter = Prayer.entries.getOrNull(sp.getInt("tb_halqa_p", 0)) ?: Prayer.FAJR,
                 halqaPlace = sp.getString("tb_halqa_at", "").orEmpty(),
+                shabDay = day("tb_shab_d"),
+                shabFrom = Prayer.entries.getOrNull(sp.getInt("tb_shab_p", Prayer.ASR.ordinal)) ?: Prayer.ASR,
+                shabPlace = sp.getString("tb_shab_at", "").orEmpty(),
+                jors = com.istiqamah.app.core.Tabligh.decodeJors(sp.getString("tb_jors", "")),
             )
         }
         set(v) {
@@ -1215,6 +1262,10 @@ class Prefs(context: Context) {
                 .putInt("tb_halqa_d", v.halqaDay?.value ?: 0)
                 .putInt("tb_halqa_p", v.halqaAfter.ordinal)
                 .putString("tb_halqa_at", v.halqaPlace.trim().take(40))
+                .putInt("tb_shab_d", v.shabDay?.value ?: 0)
+                .putInt("tb_shab_p", v.shabFrom.ordinal)
+                .putString("tb_shab_at", v.shabPlace.trim().take(40))
+                .putString("tb_jors", com.istiqamah.app.core.Tabligh.encodeJors(v.jors))
                 .apply()
         }
 

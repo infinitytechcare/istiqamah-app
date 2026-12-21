@@ -60,6 +60,8 @@ fun SurahFazailScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
     Page("সূরার ফজিলত", "পুরো সূরা আর ছোট অংশ — সহিহ দলিলসহ", onBack) {
         Sub("প্রতিটায় \"আজ পড়েছি\" টিক দিন — শেষ সাত দিনের হিসাব দেখাবে। হলুদ অংশ মানে বর্ণনাটির সনদে মতভেদ আছে।")
         Spacer(Modifier.height(10.dp))
+        SurahNightCard(vm)
+        Spacer(Modifier.height(10.dp))
         SurahFazail.ALL.forEach { f ->
             FazlCard(f, today, ticks, expanded == f.key, data, open, p.quranScript == 0,
                 onExpand = { expanded = if (expanded == f.key) null else f.key },

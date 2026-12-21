@@ -12,6 +12,9 @@ import com.istiqamah.app.core.DhikrSet
 import com.istiqamah.app.core.MyStruggle
 import com.istiqamah.app.core.StruggleWhen
 import com.istiqamah.app.core.TablighSettings
+import com.istiqamah.app.core.JorEvent
+import com.istiqamah.app.core.JorKind
+import com.istiqamah.app.core.Prayer
 import com.istiqamah.app.core.Wazifa
 import com.istiqamah.app.core.Wazifas
 import org.junit.Rule
@@ -128,6 +131,26 @@ class ScreenShotTest {
     @Test fun wazifaCounter() {
         vm.prefs.wazifas = listOf(Wazifa("a", "প্রথম সবক", Wazifas.EXAMPLE))
         shot("wazifa-counter") { WazifaScreen(vm, "a", noop) {} }
+    }
+
+    // ---- v0.29 ----
+    @Test fun wazifaSessions() {
+        vm.prefs.wazifas = listOf(Wazifa("a", "প্রথম সবক", Wazifas.EXAMPLE, "", listOf(LocalTime.of(6, 30), LocalTime.of(18, 30))))
+        shot("wazifa-sessions") { WazifaScreen(vm, "a:1", noop) {} }
+    }
+    @Test fun water() {
+        vm.prefs.waterOn = true
+        shot("water") { WaterScreen(vm) {} }
+    }
+    @Test fun sunnahJanaza() = shot("sunnah-janaza") { SunnahTopicScreen(vm, "janaza", noop) {} }
+    @Test fun sunnahZiyarat() = shot("sunnah-ziyarat") { SunnahTopicScreen(vm, "ziyarat", noop) {} }
+    @Test fun sunnahIstighfar() = shot("sunnah-istighfar3") { SunnahTopicScreen(vm, "istighfar3", noop) {} }
+    @Test fun sunnahCount() = shot("sunnah-count") { SunnahCountScreen(vm, "ziyarat", noop) {} }
+    @Test fun fazail() = shot("fazail") { SurahFazailScreen(vm, noop) {} }
+    @Test fun tablighShab() {
+        vm.prefs.tabligh = TablighSettings(enabled = true, shabDay = DayOfWeek.THURSDAY, shabFrom = Prayer.MAGHRIB, shabPlace = "কৌতুলি",
+            jors = listOf(JorEvent("x", JorKind.IJTEMA, LocalDate.now().plusDays(20), Prayer.FAJR, place = "টঙ্গী")))
+        shot("tabligh-shab") { TablighScreen(vm, noop) {} }
     }
 
     @Test fun tabligh() {

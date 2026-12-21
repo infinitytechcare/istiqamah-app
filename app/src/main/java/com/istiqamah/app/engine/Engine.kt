@@ -201,7 +201,8 @@ object Engine {
                 azkarDone = store.azkarDone(today, today.plusDays(1)),
                 muhasabaDone = store.muhasabaDates(today, today.plusDays(1)),
                 home = Situation.homePrayers(windowsByDate, prefs.homeMode),
-                jamaat = Jamaat.times(windowsByDate, prefs.gender, prefs.jamaatSettings, prefs.homeMode.schedule),
+                jamaat = Jamaat.times(windowsByDate, prefs.gender, prefs.jamaatSettings, prefs.homeMode.schedule, prefs.homeDays),
+                officeLead = prefs.officeLead.toLong(),
                 leadMin = prefs.jamaatLead.toLong(),
                 leads = Prayer.entries.associateWith { prefs.jamaatLeadFor(it).toLong() },
                 goingUntil = prefs.wuduEntry()?.let { (k, ms) ->
@@ -351,6 +352,12 @@ object Engine {
         return khatm
     }
 
+    /** v0.29: "আজ কুরআন শরীফ থেকে পড়েছি" — আজকের লক্ষ্য পূরণ ধরা, ডাক বন্ধ */
+    fun markMushafRead(ctx: Context) {
+        val prefs = Prefs(ctx)
+        prefs.quranDoneDates = prefs.quranDoneDates + today(ctx)
+    }
+
     /** লক্ষ্য বদলালে আজকের "পূরণ" আবার হিসাব */
     fun recheckQuranToday(ctx: Context, data: QuranData) {
         val prefs = Prefs(ctx)
@@ -392,7 +399,8 @@ object Engine {
         val prefs = Prefs(ctx)
         if (prefs.gender != Gender.MALE || !prefs.jamaatOn) return null
         val w = windows(ctx, date)?.firstOrNull { it.prayer == prayer } ?: return null
-        return Jamaat.at(w, prefs.jamaatSettings, prefs.homeMode.schedule)
+        val sch = if (date in prefs.homeDays) prefs.homeMode.schedule.copy(enabled = false) else prefs.homeMode.schedule
+        return Jamaat.at(w, prefs.jamaatSettings, sch)
     }
 
     fun startPause(ctx: Context, from: LocalDate) {

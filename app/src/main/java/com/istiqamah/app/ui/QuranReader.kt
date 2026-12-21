@@ -449,6 +449,8 @@ private fun AyahCard(
                 textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth(),
             ) else ArabicWithEnd(data.ar(id), ayah, arStyle, ink)
             if (id in data.index.sajda) Text("۩ সিজদার আয়াত", fontSize = 13.sp, color = TanDark)
+            // v0.29: রুকুর শেষ চিহ্ন
+            if (data.index.isRukuEnd(id)) Text("ع  রুকু ${Bn.num(data.index.rukuInSurah(id))} শেষ", fontSize = 13.sp, color = TanDark, fontWeight = FontWeight.Bold)
             if (showBn) {
                 Spacer(Modifier.height(10.dp))
                 Text(data.bn(id), fontSize = bnSize.sp, lineHeight = (bnSize * 1.6f).sp, color = BnTeal)

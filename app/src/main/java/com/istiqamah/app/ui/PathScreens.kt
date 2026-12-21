@@ -921,7 +921,7 @@ fun PathHubScreen(vm: AppVm, open: (String) -> Unit, onBack: () -> Unit) {
         Tile("😊 মুসলমানের হাসি", "আজ: " + com.istiqamah.app.core.Joy.forDay(today).title, "joy")
         Tile("🤍 পবিত্রতা", if (p.ghuslState != null) "মনে রাখা হচ্ছে — খুলে দেখুন" else "ফরজ গোসল — নামাজ যেন না ছোটে (নিজে চালু করলে)", "ghusl")
         // নাম বা সংখ্যার বিস্তারিত নয় — খুলতে পিন
-        Tile("📿 উস্তাদের দেওয়া আমল", p.wazifas.let { w -> if (w.isEmpty()) "নিজের শায়খ/উস্তাদের ওজিফা — কাউন্টারসহ" else w.joinToString(" · ") { it.title + if (com.istiqamah.app.core.Wazifas.doneKey(today, it.id) in dhikr) " ✓" else "" } }, "wazifa")
+        Tile("📿 উস্তাদের দেওয়া আমল", p.wazifas.let { w -> if (w.isEmpty()) "নিজের শায়খ/উস্তাদের ওজিফা — কাউন্টারসহ" else w.joinToString(" · ") { it.title + (com.istiqamah.app.core.Wazifas.status(today, it, dhikr)?.let { st -> " ($st)" } ?: if (com.istiqamah.app.core.Wazifas.dayDone(today, it, dhikr)) " ✓" else "") } }, "wazifa")
         Tile("🕌 দাওয়াত ও তাবলিগ", if (p.tabligh.enabled) "আজকের ৫ কাজ, গাশত, মাসে ৩ দিন" else "চালু করলে মাশওয়ারা, তালিম, গাশত আর বের হওয়ার ডাক", "tabligh")
         Tile("🛡️ আমার সংগ্রাম", if (n == 0) "যে অভ্যাস ছাড়তে চান — গোপনে, পিন দিয়ে" else "${Bn.num(n)}টি চলছে · খুলতে পিন লাগবে", "struggle")
         Tile("🏡 আমার আসল ঠিকানা", dunya.title, "asl")

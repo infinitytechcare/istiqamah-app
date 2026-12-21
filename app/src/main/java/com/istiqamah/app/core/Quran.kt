@@ -45,6 +45,15 @@ class QuranIndex(
     }
 
     fun pageStart(page: Int): Int = pageStarts[page.coerceIn(1, pageCount) - 1]
+
+    // ---- v0.29: রুকু ----
+    val rukuCount: Int get() = rukuStarts.size
+    /** কুরআনের ধারাবাহিক রুকু নম্বর (১–৫৫৬) */
+    fun rukuOf(id: Int): Int = slot(rukuStarts, id.coerceIn(1, total))
+    /** সূরার ভেতরে কততম রুকু */
+    fun rukuInSurah(id: Int): Int = rukuOf(id) - rukuOf(surahStarts[surahOf(id) - 1]) + 1
+    /** এই আয়াতে রুকু শেষ (পরের আয়াত থেকে নতুন রুকু) */
+    fun isRukuEnd(id: Int): Boolean = id >= total || java.util.Arrays.binarySearch(rukuStarts, id + 1) >= 0
     fun juzStart(juz: Int): Int = juzStarts[juz.coerceIn(1, juzCount) - 1]
 
     /** from থেকে to-এর আগ পর্যন্ত পড়লে কয় একক — একক-শুরুর সীমানা কয়টা পেরোল (শেষের পরে ৬২৩৭ = সীমানা) */
@@ -85,7 +94,8 @@ data class QuranGoal(val unit: QuranUnit = QuranUnit.PAGE, val amount: Int = 1) 
         /** বাছাইয়ের তালিকা — ছোট থেকে বড়; "দিনে ২০ পৃষ্ঠা" = মাসে এক খতম */
         val PRESETS = listOf(
             QuranGoal(QuranUnit.AYAH, 5), QuranGoal(QuranUnit.AYAH, 10), QuranGoal(QuranUnit.PAGE, 1),
-            QuranGoal(QuranUnit.RUKU, 1), QuranGoal(QuranUnit.PAGE, 2), QuranGoal(QuranUnit.PAGE, 4),
+            QuranGoal(QuranUnit.RUKU, 1), QuranGoal(QuranUnit.RUKU, 2), QuranGoal(QuranUnit.PAGE, 2),
+            QuranGoal(QuranUnit.RUKU, 3), QuranGoal(QuranUnit.PAGE, 4),
             QuranGoal(QuranUnit.PAGE, 10), QuranGoal(QuranUnit.PAGE, 20), QuranGoal(QuranUnit.JUZ, 1),
         )
     }
@@ -176,4 +186,22 @@ object MushafLayout {
         if (start < widths.size) out += start until widths.size
         return out
     }
+}
+
+/**
+ * v0.29: কুরআন শরীফ (মুসহাফ) হাতে নিয়ে পড়ার উৎসাহ — দৈনিক কুরআনের ডাকে ঘুরে ঘুরে।
+ * "মুসহাফ দেখে পড়া মুখস্থ পড়ার চেয়ে হাজার গুণ" ধরনের বর্ণনাগুলো দুর্বল — তাই সেগুলো দলিল হিসেবে নেই;
+ * এখানে আদব, যত্ন আর কুরআনের নিজের কথা।
+ */
+object MushafNudge {
+    val LINES = listOf(
+        "📗 আজ পারলে কুরআন শরীফ হাতে নিয়ে পড়ুন — নিয়মিত খুললে কুরআন শরীফ ধুলো-ময়লা মুক্ত আর যত্নে থাকে, তাকে পড়ে থাকে না।",
+        "📗 ওযু করে, কিবলামুখী হয়ে, কুরআন শরীফ উঁচু জায়গায় (রেহাল বা বালিশে) রেখে পড়া — এটাই আদব। পবিত্র অবস্থা ছাড়া কেউ তা স্পর্শ করে না (সূরা ওয়াকিয়া ৫৬:৭৯; হানাফি মতে মুসহাফ ছুঁতে ওযু লাগে)।",
+        "📗 ঘরের কুরআন শরীফটা আজ খুলুন — সাথে হাদিসের কিতাবটাও। যে বই নিয়মিত খোলা হয়, তার যত্ন হয়; সন্তানরাও দেখে শেখে।",
+        "📗 কুরআনে দক্ষ ব্যক্তি সম্মানিত ফেরেশতাদের সাথে; আর যে আটকে আটকে কষ্ট করে পড়ে, তার দ্বিগুণ সওয়াব (সহিহ বুখারি ৪৯৩৭, সহিহ মুসলিম ৭৯৮) — আজ কুরআন শরীফ দেখে কিছুটা পড়ুন।",
+        "📗 এ এক বরকতময় কিতাব, যাতে মানুষ এর আয়াত নিয়ে চিন্তা করে (সূরা সোয়াদ ৩৮:২৯) — কুরআন শরীফ হাতে নিয়ে ধীরে পড়ুন, পাশে অর্থ দেখুন।",
+    )
+    const val NOTE = "অ্যাপে পড়লেও পূর্ণ সওয়াব — কুরআন শরীফ হাতে পড়া আদব আর যত্নের অংশ।"
+
+    fun lineFor(date: LocalDate): String = LINES[Math.floorMod(date.toEpochDay(), LINES.size.toLong()).toInt()]
 }

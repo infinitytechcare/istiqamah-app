@@ -122,6 +122,7 @@ fun App(
         r == "khutbah" -> KhutbahScreen(vm, open, back)
         // v0.28
         r == "sunnah" -> SunnahHubScreen(vm, open, back)
+        r != null && r.startsWith("sunnahcount:") -> SunnahCountScreen(vm, r.removePrefix("sunnahcount:"), open) { backTo("sunnah:" + r.removePrefix("sunnahcount:")) }
         r != null && r.startsWith("sunnah:") -> SunnahTopicScreen(vm, r.removePrefix("sunnah:"), open) { backTo("sunnah") }
         r == "seerah" -> SeerahListScreen(vm, open, back)
         r != null && r.startsWith("seerah:") -> SeerahStoryScreen(vm, r.removePrefix("seerah:"), open) { backTo("seerah") }
@@ -158,7 +159,9 @@ fun App(
         r == "akhlaq" -> AkhlaqScreen(vm, open, back)
         r == "family" -> FamilyScreen(vm, open, back)
         r == "ilm" -> IlmScreen(vm, open, back)
-        r == "body" -> BodyScreen(vm, back)
+        r == "body" -> BodyScreen(vm, open, back)
+        r == "water" -> WaterScreen(vm, back)
+        r != null && r.startsWith("surah:") -> SurahRouteScreen(vm, r.removePrefix("surah:").toIntOrNull() ?: 1, back)
         r == "deen" -> DeenHubScreen(vm, open, back)
         r == "companions" -> CompanionsScreen(vm, open, back)
         r == "questions" -> QuestionsScreen(vm, back)

@@ -122,9 +122,27 @@ fun JamaatScreen(vm: AppVm, open: (String) -> Unit = {}, onBack: () -> Unit) {
                 Text("অফিসের দিনে অফিসের সময়ের ভেতরে পড়লে এই সময় ধরা হবে, নইলে মসজিদের সময়।", fontSize = 14.sp, color = Muted)
                 PItem("যোহর (অফিস)", p.officeDhuhr?.let { Bn.time(it) } ?: "নেই") { dialog = "officeDhuhr" }
                 PItem("আসর (অফিস)", p.officeAsr?.let { Bn.time(it) } ?: "নেই") { dialog = "officeAsr" }
-                Engine.windows(ctx, today)?.firstOrNull { it.prayer == Prayer.DHUHR }?.let { w ->
-                    Jamaat.at(w, p.jamaatSettings, p.homeMode.schedule)?.let {
-                        Text("আজ যোহর: ${if (it.office) "অফিসে" else "মসজিদে"} ${Bn.time(it.at.toLocalTime())}", fontSize = 14.sp, color = Emerald700, fontWeight = FontWeight.SemiBold)
+                // v0.29: মসজিদের জামাত অফিসের সময়ে পড়লে (যেমন শীতে মাগরিব) — অফিসেই, ডাক কম আগে
+                var oa by remember { mutableStateOf(p.officeAuto) }
+                var ol by remember { mutableIntStateOf(p.officeLead) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("অন্য ওয়াক্তও অফিসের সময়ে পড়লে অফিসে ধরা", fontSize = 15.sp, color = Ink)
+                        Text("যেমন শীতে অফিস ৬টা পর্যন্ত, মাগরিব ৫:১৫ — তখন মাগরিবও অফিসে", fontSize = 12.sp, color = Muted)
+                    }
+                    androidx.compose.material3.Switch(checked = oa, onCheckedChange = { oa = it; p.officeAuto = it; vm.settingsChanged() })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("অফিসে জামাত হলে ডাক — জামাতের ${Bn.num(ol)} মিনিট আগে", fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { ol = (ol - 1).coerceAtLeast(0); p.officeLead = ol; vm.settingsChanged() }) { Text("−") }
+                    TextButton(onClick = { ol = (ol + 1).coerceAtMost(60); p.officeLead = ol; vm.settingsChanged() }) { Text("+") }
+                }
+                Text("বাসা থেকে মসজিদে গেলে ওপরের \"রওনা দেওয়ার সময়\" ধরা হয় (যেমন ১০ মিনিট)। \"আজ ঘরে\" বাছা দিনে সব বাসার নিয়মে।", fontSize = 12.sp, color = Muted, lineHeight = 18.sp)
+                val sch = if (today in p.homeDays) p.homeMode.schedule.copy(enabled = false) else p.homeMode.schedule
+                Engine.windows(ctx, today)?.forEach { w ->
+                    Jamaat.at(w, p.jamaatSettings, sch)?.let {
+                        Text("আজ ${w.prayer.bn}: ${if (it.office) "🏢 অফিসে" else "🏠 মসজিদে"} ${Bn.time(it.at.toLocalTime())} · ডাক ${Bn.num(Jamaat.leadFor(it, w.prayer, p.jamaatSettings))} মিনিট আগে",
+                            fontSize = 13.sp, color = Emerald700, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
