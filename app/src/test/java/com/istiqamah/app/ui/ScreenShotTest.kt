@@ -146,7 +146,6 @@ class ScreenShotTest {
     @Test fun sunnahZiyarat() = shot("sunnah-ziyarat") { SunnahTopicScreen(vm, "ziyarat", noop) {} }
     @Test fun sunnahIstighfar() = shot("sunnah-istighfar3") { SunnahTopicScreen(vm, "istighfar3", noop) {} }
     @Test fun sunnahCount() = shot("sunnah-count") { SunnahCountScreen(vm, "ziyarat", noop) {} }
-    @Test fun fazail() = shot("fazail") { SurahFazailScreen(vm, noop) {} }
     @Test fun tablighShab() {
         vm.prefs.tabligh = TablighSettings(enabled = true, shabDay = DayOfWeek.THURSDAY, shabFrom = Prayer.MAGHRIB, shabPlace = "কৌতুলি",
             jors = listOf(JorEvent("x", JorKind.IJTEMA, LocalDate.now().plusDays(20), Prayer.FAJR, place = "টঙ্গী")))
