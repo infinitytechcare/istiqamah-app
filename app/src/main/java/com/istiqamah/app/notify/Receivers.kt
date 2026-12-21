@@ -49,6 +49,11 @@ class AlarmReceiver : BroadcastReceiver() {
                     // v0.19: যেখানে আছেন সেখানেই — এই মুহূর্তে ম্যাকে কাজ চলছে, ডাক ম্যাকেই দেখাবে; ফোন চুপ
                     macHasIt = PhoneSync.macActive && com.istiqamah.app.data.Prefs(ctx).routeToActive
                 }
+                // v0.29.1: পানির ডাকও — ম্যাকে কাজ চললে ম্যাকেই (সাথে গ্লাসের হিসাব মিলে যায়)
+                if (kind == NotifKind.WATER && !isTest && PhoneSync.hasPairs(ctx)) {
+                    runCatching { PhoneSync.syncNow(ctx, budgetMs = 2500) }
+                    macHasIt = PhoneSync.macWaterActive && com.istiqamah.app.data.Prefs(ctx).routeToActive
+                }
                 if (!macHasIt) {
                     Notifier.showFor(ctx, kind, p, date, isTest = isTest, slot = intent.getIntExtra(Engine.EXTRA_SLOT, 0))
                     // ম্যাকে চিহ্ন দিলে ফোনের নোটিফিকেশন সরাতে কিছুক্ষণ পরপর খোঁজ
@@ -99,6 +104,7 @@ class ActionReceiver : BroadcastReceiver() {
             val slot = intent.getIntExtra(Engine.EXTRA_SLOT, 0)
             val p = com.istiqamah.app.data.Prefs(ctx)
             p.setWaterGlasses(d, p.waterGlasses(d) + 1)
+            com.istiqamah.app.engine.PhoneSync.syncAsync(ctx)
             androidx.core.app.NotificationManagerCompat.from(ctx).cancel(
                 com.istiqamah.app.core.PlannedNotif(d, null, com.istiqamah.app.core.NotifKind.WATER, Engine.now(ctx), slot = slot).id)
             return

@@ -3,6 +3,7 @@ package com.istiqamah.mac
 import com.istiqamah.app.core.PairInfo
 import com.istiqamah.app.sync.SyncWire
 import org.json.JSONObject
+import java.time.LocalDate
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.Inet4Address
@@ -74,7 +75,13 @@ fun MacSettings.withPhone(p: com.istiqamah.app.sync.SyncedSettings): MacSettings
     city = p.city.ifBlank { city }, lat = p.lat, lng = p.lng, method = p.method, madhab = p.madhab, adjust = p.adjust, fixed = p.fixed,
     gender = p.gender, intensity = p.intensity, jamaat = p.jamaat, work = p.work, pausedFrom = p.pausedFrom,
     homeDays = p.homeDays, route = p.route,
-)
+    water = p.water, fastDay = p.fastDay,
+).let { s ->
+    // v1.5: গ্লাসের হিসাব — দুই দিকের বড়টা
+    val today = LocalDate.now()
+    val n = SyncWire.mergeGlasses(s.glassDay?.let { it to s.glassN }, p.glasses, today)
+    if (n != MacEngine.glassesToday(s, today)) s.copy(glassDay = today, glassN = n) else s
+}
 
 object MacNet {
     /** এই ম্যাকের লোকাল নেটওয়ার্কের IPv4 ঠিকানা (Wi-Fi/ইথারনেট) — QR-এ দিই */

@@ -72,6 +72,10 @@ object PhoneSync {
     @Volatile var macActive = false
         private set
 
+    /** v0.29.1: এই মুহূর্তে পানির ডাক ম্যাকেই দেখানো হবে — ফোন চুপ */
+    @Volatile var macWaterActive = false
+        private set
+
     /**
      * এখনই সিঙ্ক — ব্লক করে, [budgetMs]-এর মধ্যে। যে ম্যাক এই Wi-Fi-তে আছে তার সাথে
      * (সবচেয়ে সম্প্রতি পাওয়াটা আগে চেষ্টা)। একাধিক পাওয়া গেলে সবার সাথে — ফোন সেতুর কাজ করে:
@@ -81,6 +85,7 @@ object PhoneSync {
     fun syncNow(ctx: Context, budgetMs: Long = 6000, only: String? = null): Result {
         lastChanged = false
         macActive = false
+        macWaterActive = false
         val prefs = Prefs(ctx)
         val all = prefs.syncPairs.filter { only == null || it.macId == only }
         if (all.isEmpty()) return Result.NOT_PAIRED
@@ -98,7 +103,7 @@ object PhoneSync {
         val store = LogStore.get(ctx)
         val from = Engine.today(ctx).minusDays(SyncWire.WINDOW_DAYS)
         val local = store.syncEvents(from)
-        val request = SyncWire.request(prefs.syncDeviceId, deviceName(), local, settings(prefs))
+        val request = SyncWire.request(prefs.syncDeviceId, deviceName(), local, settings(ctx, prefs))
 
         val candidates = LinkedHashSet<Pair<String, Int>>()
         prefs.syncHost(pair.macId).takeIf { it.contains(':') }?.let { h ->
@@ -135,6 +140,11 @@ object PhoneSync {
         prefs.setSyncAt(pair.macId, System.currentTimeMillis())
         r.optString("name", "").takeIf { it.isNotBlank() }?.let { prefs.setSyncMacName(pair.macId, it) }
         if (r.optBoolean("active", false)) macActive = true
+        if (r.optBoolean("wh", false)) macWaterActive = true
+        // v0.29.1: ম্যাকে পান করা গ্লাসও আজকের হিসাবে
+        val today = Engine.today(ctx)
+        val g = SyncWire.mergeGlasses(today to prefs.waterGlasses(today), SyncWire.parseGlasses(r.optJSONObject("wg")), today)
+        if (g > prefs.waterGlasses(today)) prefs.setWaterGlasses(today, g)
 
         val remote = SyncWire.parseEvents(r.optJSONArray("events")).filter { !it.date.isBefore(from) }
         val apply = SyncLog.toApply(local, remote)
@@ -162,7 +172,8 @@ object PhoneSync {
         Log.i(TAG, "applied ${events.size} marks from Mac")
     }
 
-    private fun settings(p: Prefs): SyncedSettings? {
+    private fun settings(ctx: Context, p: Prefs): SyncedSettings? {
+        val today = Engine.today(ctx)
         val loc = p.location ?: return null
         val ps = p.prayerSettings
         val hm = p.homeMode
@@ -174,6 +185,9 @@ object PhoneSync {
             homeDays = p.overrides.filterValues { it == com.istiqamah.app.core.DayOverride.HOME }.keys,
             route = p.routeToActive,
             fixed = ps.fixedMinutes,
+            water = if (p.waterOn) p.waterSettings else null,
+            glasses = today to p.waterGlasses(today),
+            fastDay = today.takeIf { d -> p.hijri(d)?.isRamadan == true || runCatching { d in LogStore.get(ctx).fasts(d, d.plusDays(1)).keys }.getOrDefault(false) },
         )
     }
 

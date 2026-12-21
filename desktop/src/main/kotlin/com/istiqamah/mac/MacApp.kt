@@ -133,8 +133,14 @@ class MacApp(private val store: MacStore = MacStore()) {
         pair = pair.copy(phoneId = phoneId, phoneName = req.optString("name", "ফোন").take(40), lastSyncAt = nowMs)
         runCatching { store.savePair(pair) }
         refresh(ZonedDateTime.now())
-        val active = MacEngine.activeForPhone(settings, ZonedDateTime.now(), MacSystem.idleSeconds())
-        return SyncWire.response(MacNet.hostName(), events.filter { !it.date.isBefore(from) }, active = active)
+        val tNow = ZonedDateTime.now()
+        val idle = MacSystem.idleSeconds()
+        val active = MacEngine.activeForPhone(settings, tNow, idle)
+        val today = tNow.toLocalDate()
+        return SyncWire.response(
+            MacNet.hostName(), events.filter { !it.date.isBefore(from) }, active = active,
+            glasses = today to MacEngine.glassesToday(settings, today), waterHere = MacEngine.waterForPhone(settings, tNow, idle),
+        )
     }
 
     private fun refresh(t: ZonedDateTime) {
@@ -167,6 +173,25 @@ class MacApp(private val store: MacStore = MacStore()) {
         ready.map { it.second }.filter { (it.date to it.prayer) !in logged }.forEach { fire(it, forceCall = true) }
         if (fired.size > 500) fired.clear()
         checkStand(t, logged)
+        checkWater(from, t)
+    }
+
+    /** v1.5: পানির ডাক — শুধু কেউ এখন ম্যাকে কাজ করলে (নইলে ফোন ডাকবে) */
+    private fun checkWater(from: ZonedDateTime, t: ZonedDateTime) {
+        val at = MacEngine.waterDue(settings, from, t, windows, jamaat) ?: return
+        if (!fired.add("water|$at")) return
+        if (MacSystem.idleSeconds() >= MacEngine.ACTIVE_SEC || calls.isNotEmpty() || fullScreen != null) return
+        val n = MacEngine.glassesToday(settings, t.toLocalDate())
+        val pf = com.istiqamah.app.core.Water.PROOFS[at.hour % com.istiqamah.app.core.Water.PROOFS.size]
+        showToast(MacToast(nextId++, "💧 পানির সময়" + if (n > 0) " — আজ ${com.istiqamah.app.core.Bn.num(n)} গ্লাস" else "",
+            com.istiqamah.app.core.Water.TEXT + " " + pf.text + " (" + pf.ref + ")", water = true))
+    }
+
+    /** "পান করেছি" — আজকের গ্লাস এক বাড়ে (পরের সিঙ্কে ফোনেও) */
+    fun drankWater() {
+        val today = LocalDate.now()
+        update { it.copy(glassDay = today, glassN = (MacEngine.glassesToday(it, today) + 1).coerceAtMost(40)) }
+        if (toast?.water == true) toast = null
     }
 
     /** v1.3: এক ঘণ্টা একটানা কাজে থাকলে উঠে দাঁড়ানোর ছোট ডাক */
@@ -302,6 +327,7 @@ class MacApp(private val store: MacStore = MacStore()) {
             "pair" -> showPair = true
             "call" -> fire(PlannedNotif(w.start.toLocalDate(), w.prayer, NotifKind.N1_INVITE, t), forceCall = true)
             "full" -> fire(PlannedNotif(w.start.toLocalDate(), w.prayer, NotifKind.N3_LAST_CALL, t))
+            "water" -> showToast(MacToast(nextId++, "💧 পানির সময় — আজ ৩ গ্লাস", com.istiqamah.app.core.Water.TEXT, water = true))
             "toast" -> showToast(MacToast(nextId++, "🧍 একটু উঠে দাঁড়ান", "এক ঘণ্টা বসে আছেন — ২–৩ মিনিট হাঁটুন বা স্ট্রেচ করুন। তোমার শরীরেরও তোমার ওপর হক আছে (বুখারি ১৯৭৫)।", stand = true))
         }
     }
@@ -314,9 +340,11 @@ data class MacToast(
     val body: String,
     /** উঠে দাঁড়ানোর ডাক — বোতাম "দাঁড়ালাম" */
     val stand: Boolean = false,
+    /** v1.5: পানির ডাক — বোতাম "পান করেছি" */
+    val water: Boolean = false,
     val date: LocalDate? = null,
     val prayer: Prayer? = null,
 ) {
     /** কতক্ষণ থাকবে */
-    val showMs: Long get() = if (stand) 90_000L else 120_000L
+    val showMs: Long get() = if (stand || water) 90_000L else 120_000L
 }

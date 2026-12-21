@@ -65,6 +65,15 @@ data class MacSettings(
     val route: Boolean = true,
     /** v1.4.2: মেনু বারে অন্য অ্যাপ রিস্টার্টের বোতাম (এখন Lightshot) */
     val restartApps: Boolean = false,
+    /** v1.5: পানির ডাক (null = বন্ধ) — ফোন জোড়া থাকলে ফোনের সেটিং থেকে */
+    val water: com.istiqamah.app.core.WaterSettings? = null,
+    /** v1.5: এই ম্যাকেও পানির ডাক দেখাবে কি না (কাজে থাকলে) */
+    val waterHere: Boolean = true,
+    /** v1.5 (ফোন থেকে): যেদিন রোজা */
+    val fastDay: LocalDate? = null,
+    /** v1.5: আজকের গ্লাসের হিসাব */
+    val glassDay: LocalDate? = null,
+    val glassN: Int = 0,
 )
 
 /** মেনু থেকে রিস্টার্ট করা যায় এমন অ্যাপ — নাম আর macOS bundle id */
@@ -244,6 +253,27 @@ object MacEngine {
     fun standDue(s: MacSettings, lastAt: ZonedDateTime, now: ZonedDateTime, idleSec: Long, nearPrayer: Boolean): Boolean =
         s.standHourly && now.hour in 8..21 && Duration.between(lastAt, now).toMinutes() >= STAND_EVERY_MIN &&
             idleSec < 120 && !nearPrayer
+
+    // ---------- v1.5: পানি ----------
+    /** আজ পানির ডাকের সময়গুলো — ফোনের হিসাব হুবহু (একই সময়ে, যাতে কোথায় দেখাবে তা মেলে) */
+    fun waterTimes(s: MacSettings, date: LocalDate, windows: Map<LocalDate, List<PrayerWindow>>, jamaat: Map<Pair<LocalDate, Prayer>, JamaatTime>): List<ZonedDateTime> {
+        val w = s.water ?: return emptyList()
+        val fasting = s.fastDay == date || com.istiqamah.app.core.Hijri.of(date)?.isRamadan == true
+        return com.istiqamah.app.core.Water.times(date, w, windows[date].orEmpty(), jamaat, fasting)
+    }
+
+    /** (from, to]-এর মধ্যে পানির ডাক পড়েছে কি না — ২০ মিনিটের বেশি পুরনো হলে নয় */
+    fun waterDue(s: MacSettings, from: ZonedDateTime, to: ZonedDateTime, windows: Map<LocalDate, List<PrayerWindow>>, jamaat: Map<Pair<LocalDate, Prayer>, JamaatTime>): ZonedDateTime? {
+        if (s.water == null || !s.waterHere) return null
+        val start = maxOf(from, to.minusMinutes(20))
+        return waterTimes(s, to.toLocalDate(), windows, jamaat).firstOrNull { it.isAfter(start) && !it.isAfter(to) }
+    }
+
+    /** ফোনকে জানানো: পানির ডাক এখন এই ম্যাকেই দেখানো হবে */
+    fun waterForPhone(s: MacSettings, t: ZonedDateTime, idleSec: Long): Boolean =
+        s.water != null && s.waterHere && s.route && idleSec < ACTIVE_SEC
+
+    fun glassesToday(s: MacSettings, today: LocalDate): Int = if (s.glassDay == today) s.glassN else 0
 
     /** আগামী/গত ১০ মিনিটে নামাজের কোনো ডাক আছে কি না */
     fun nearPrayerCall(s: MacSettings, now: ZonedDateTime, logged: Set<Pair<LocalDate, Prayer>>): Boolean =

@@ -52,6 +52,12 @@ data class SyncedSettings(
     val route: Boolean = true,
     /** v0.27: ওয়াক্ত শুরুর নির্দিষ্ট সময় (দিনের মিনিট, -1 = হিসাব) */
     val fixed: List<Int> = PrayerSettings.NO_FIXED,
+    /** v0.29.1: পানির ডাক (null = বন্ধ) — ম্যাকেও একই সময়ে */
+    val water: com.istiqamah.app.core.WaterSettings? = null,
+    /** v0.29.1: আজ কয় গ্লাস (তারিখ, সংখ্যা) — দুই দিকে মেলানো, বড়টা থাকে */
+    val glasses: Pair<LocalDate, Int>? = null,
+    /** v0.29.1: যেদিন রোজা — সেদিন দিনের বেলা পানির ডাক নেই */
+    val fastDay: LocalDate? = null,
 )
 
 object SyncWire {
@@ -173,6 +179,31 @@ object SyncWire {
         .put("homeDays", JSONArray(s.homeDays.sorted().takeLast(14).map { it.toString() }))
         .put("route", s.route)
         .put("fixed", JSONArray(s.fixed))
+        .put("water", s.water?.let { waterJson(it) } ?: JSONObject.NULL)
+        .put("wg", s.glasses?.let { glassesJson(it) } ?: JSONObject.NULL)
+        .put("fast", s.fastDay?.toString() ?: JSONObject.NULL)
+
+    // ---------- v0.29.1: পানি ----------
+    fun waterJson(w: com.istiqamah.app.core.WaterSettings): JSONObject =
+        JSONObject().put("every", w.everyMin).put("from", w.from.toString()).put("to", w.to.toString())
+
+    fun parseWater(o: JSONObject?): com.istiqamah.app.core.WaterSettings? = o?.let {
+        val d = com.istiqamah.app.core.WaterSettings()
+        com.istiqamah.app.core.WaterSettings(it.optInt("every", d.everyMin).coerceIn(30, 240), it.time("from") ?: d.from, it.time("to") ?: d.to)
+    }
+
+    fun glassesJson(g: Pair<LocalDate, Int>): JSONObject = JSONObject().put("d", g.first.toString()).put("n", g.second)
+
+    fun parseGlasses(o: JSONObject?): Pair<LocalDate, Int>? = o?.let {
+        runCatching { LocalDate.parse(it.getString("d")) to it.getInt("n").coerceIn(0, 40) }.getOrNull()
+    }
+
+    /** দুই দিকের গ্লাসের হিসাব মেলানো — একই দিনের বড়টা; অন্য দিনের হলে আজকেরটা */
+    fun mergeGlasses(local: Pair<LocalDate, Int>?, remote: Pair<LocalDate, Int>?, today: LocalDate): Int {
+        val a = local?.takeIf { it.first == today }?.second ?: 0
+        val b = remote?.takeIf { it.first == today }?.second ?: 0
+        return maxOf(a, b)
+    }
 
     fun parseSettings(o: JSONObject?): SyncedSettings? = o?.let {
         runCatching {
@@ -193,6 +224,9 @@ object SyncWire {
                 homeDays = o.optJSONArray("homeDays")?.let { a -> (0 until minOf(a.length(), 30)).mapNotNull { i -> runCatching { LocalDate.parse(a.getString(i)) }.getOrNull() }.toSet() } ?: emptySet(),
                 route = o.optBoolean("route", true),
                 fixed = PrayerSettings.cleanFixed(o.optJSONArray("fixed")?.let { a -> (0 until a.length()).map { a.optInt(it, -1) } }),
+                water = parseWater(o.optJSONObject("water")),
+                glasses = parseGlasses(o.optJSONObject("wg")),
+                fastDay = if (o.isNull("fast") || !o.has("fast")) null else runCatching { LocalDate.parse(o.getString("fast")) }.getOrNull(),
             )
         }.getOrNull()
     }
@@ -207,7 +241,13 @@ object SyncWire {
      * [active] — v0.19: এই মুহূর্তে কেউ এই ম্যাকে কাজ করছেন আর ম্যাকের ভূমিকা (বাসা/অফিস) অনুযায়ী
      * ডাক এখানেই দেখানো হবে। ফোন তখন নিজে আর বাজে না।
      */
-    fun response(name: String, events: List<LogEvent>, now: Long = System.currentTimeMillis(), active: Boolean = false): JSONObject =
+    fun response(
+        name: String, events: List<LogEvent>, now: Long = System.currentTimeMillis(), active: Boolean = false,
+        /** v0.29.1: ম্যাকে আজ কয় গ্লাস, আর এখন পানির ডাক ম্যাকেই দেখাবে কি না */
+        glasses: Pair<LocalDate, Int>? = null, waterHere: Boolean = false,
+    ): JSONObject =
         JSONObject().put("v", 1).put("ts", now).put("dev", "mac").put("name", name.take(40)).put("events", eventsJson(events))
             .put("active", active)
+            .put("wg", glasses?.let { glassesJson(it) } ?: JSONObject.NULL)
+            .put("wh", waterHere)
 }

@@ -199,4 +199,43 @@ class MacEngineTest {
         assertTrue(!MacEngine.shouldAlert(home, noon, idleSec = 0, phoneSyncAt = 0))
         assertTrue(MacEngine.activeForPhone(office, noon, 5) && !MacEngine.activeForPhone(office, noon, 500) && !MacEngine.activeForPhone(home, noon, 5))
     }
+
+    // ---------- v1.5: পানি ----------
+    @Test fun waterOnMacMatchesPhone() {
+        val s = men.copy(water = com.istiqamah.app.core.WaterSettings())
+        val ws = MacEngine.windowsByDate(s, day, zone)
+        val jam = MacEngine.jamaat(s, ws)
+        val times = MacEngine.waterTimes(s, day, ws, jam)
+        // ফোনের হিসাবের সাথে হুবহু এক
+        assertEquals(com.istiqamah.app.core.Water.times(day, s.water!!, ws[day]!!, jam, false), times)
+        assertTrue(times.size in 10..16)
+        val t = times[2]
+        assertEquals(t, MacEngine.waterDue(s, t.minusSeconds(30), t.plusSeconds(5), ws, jam))
+        assertNull(MacEngine.waterDue(s.copy(waterHere = false), t.minusSeconds(30), t.plusSeconds(5), ws, jam))
+        assertNull(MacEngine.waterDue(men, t.minusSeconds(30), t.plusSeconds(5), ws, jam))
+        // ২০ মিনিটের বেশি পুরনো ডাক আর নয় (ম্যাক ঘুম থেকে উঠলে একগাদা নয়)
+        assertNull(MacEngine.waterDue(s, t.minusHours(3), t.plusMinutes(25), ws, jam)?.takeIf { it == t })
+        // রোজার দিনে মাগরিবের আগে নয়
+        val fast = s.copy(fastDay = day)
+        val mg = ws[day]!!.first { it.prayer == Prayer.MAGHRIB }.start
+        assertTrue(MacEngine.waterTimes(fast, day, ws, jam).all { !it.isBefore(mg) })
+        // ফোনকে জানানো: কাজে থাকলে ম্যাকেই
+        assertTrue(MacEngine.waterForPhone(s, t, 10) && !MacEngine.waterForPhone(s, t, 600) && !MacEngine.waterForPhone(men, t, 10))
+    }
+
+    @Test fun glassesMergeBothWays() {
+        val today = LocalDate.now()
+        val phone = com.istiqamah.app.sync.SyncedSettings("ঢাকা", 23.8, 90.4, men.method, men.madhab, men.adjust, Gender.MALE, men.intensity,
+            men.jamaat, men.work, null, water = com.istiqamah.app.core.WaterSettings(90), glasses = today to 5)
+        val mac = men.copy(glassDay = today, glassN = 3).withPhone(phone)
+        assertEquals(5, MacEngine.glassesToday(mac, today))
+        assertEquals(90, mac.water?.everyMin)
+        val mac2 = men.copy(glassDay = today, glassN = 7).withPhone(phone)
+        assertEquals(7, MacEngine.glassesToday(mac2, today))
+        // পুরনো দিনের হিসাব আজকে গোনা হয় না
+        assertEquals(0, MacEngine.glassesToday(men.copy(glassDay = today.minusDays(1), glassN = 4), today))
+        // সংরক্ষণ
+        val back = MacStore.parseSettings(MacStore.settingsJson(mac))
+        assertEquals(mac.water, back.water); assertEquals(5, back.glassN)
+    }
 }

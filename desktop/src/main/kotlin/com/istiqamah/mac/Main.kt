@@ -110,6 +110,11 @@ private fun ApplicationScope.IstiqamahMac() {
             }
             Separator()
             Item("আজকের নামাজ…", onClick = { app.showToday = true })
+            // v1.5: পানি — এক ক্লিকে গ্লাস যোগ (ফোনের হিসাবের সাথে মেলে)
+            if (app.settings.water != null) Item(
+                "💧 এক গ্লাস পান করেছি (আজ ${com.istiqamah.app.core.Bn.num(MacEngine.glassesToday(app.settings, app.now.toLocalDate()))})",
+                onClick = { app.drankWater() },
+            )
             Item("সেটিংস…", onClick = { app.showSettings = true })
             Item(if (app.pair.paired) "ফোন: ${app.pair.phoneName ?: "জোড়া লাগানো"} ✓" else "ফোনের সাথে সিঙ্ক…", onClick = { app.showPair = true })
             // v1.4.2: সেটিংসে চালু থাকলে — আটকে যাওয়া অ্যাপ এক ক্লিকে বন্ধ করে আবার চালু

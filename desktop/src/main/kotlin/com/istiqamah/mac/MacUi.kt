@@ -408,6 +408,20 @@ fun SettingsScreen(app: MacApp) {
                 "প্রতি ঘণ্টায় উঠে দাঁড়ানোর ডাক", "শরীরের হক — এক ঘণ্টা একটানা কাজের পর; দূরে থাকলে বা নামাজের ডাকের কাছে নয়",
                 s.standHourly,
             ) { on -> app.update { it.copy(standHourly = on) } }
+            // v1.5: পানির ডাক — ফোন জোড়া থাকলে সময়সূচি ফোন থেকে, গ্লাসের হিসাব দুই দিকে মেলে
+            if (app.pair.paired) {
+                SwitchRow(
+                    "পানির ডাক এই ম্যাকেও",
+                    s.water?.let { w -> "ফোনের সেটিং: ${waterEveryBn(w.everyMin)} পরপর, ${Bn.time(w.from)}–${Bn.time(w.to)}। ম্যাকে কাজ করলে এখানে, নইলে ফোনে। আজ ${Bn.num(MacEngine.glassesToday(s, app.now.toLocalDate()))} গ্লাস।" }
+                        ?: "ফোনে পানির ডাক বন্ধ — ফোনে শরীরের হক → পানি থেকে চালু করলে পরের সিঙ্কে এখানেও আসবে।",
+                    s.waterHere,
+                ) { on -> app.update { it.copy(waterHere = on) } }
+            } else {
+                SwitchRow(
+                    "পানির ডাক", "প্রতি ঘণ্টায়, সকাল ৭টা–রাত ১০টা; নামাজের সময় আর রমজানে দিনের বেলা চুপ। আজ ${Bn.num(MacEngine.glassesToday(s, app.now.toLocalDate()))} গ্লাস।",
+                    s.water != null,
+                ) { on -> app.update { it.copy(water = if (on) com.istiqamah.app.core.WaterSettings() else null, waterHere = true) } }
+            }
             SwitchRow("ম্যাক চালু হলে নিজে থেকে চালু", null, s.launchAtLogin) { on -> app.update { it.copy(launchAtLogin = on) } }
         }
 
@@ -495,7 +509,10 @@ fun ToastCard(app: MacApp, t: MacToast) {
             }
             Text(t.body, style = MaterialTheme.typography.bodySmall, color = Ink, maxLines = 3, modifier = Modifier.padding(end = 8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                if (t.stand) {
+                if (t.water) {
+                    TextButton(onClick = { app.closeToast() }) { Text("পরে", color = Muted) }
+                    Button(onClick = { app.drankWater() }, colors = ButtonDefaults.buttonColors(containerColor = Emerald800)) { Text("পান করেছি ✓") }
+                } else if (t.stand) {
                     TextButton(onClick = { app.closeToast() }) { Text("পরে", color = Muted) }
                     Button(onClick = { app.closeToast() }, colors = ButtonDefaults.buttonColors(containerColor = Emerald800)) { Text("দাঁড়ালাম ✓") }
                 } else {
@@ -662,4 +679,11 @@ fun PairScreen(app: MacApp) {
             style = MaterialTheme.typography.bodySmall, color = Muted,
         )
     }
+}
+
+/** "১ ঘণ্টা" / "দেড় ঘণ্টা" / "২ ঘণ্টা" */
+fun waterEveryBn(min: Int): String = when {
+    min == 90 -> "দেড় ঘণ্টা"
+    min % 60 == 0 -> "${Bn.num(min / 60)} ঘণ্টা"
+    else -> "${Bn.num(min)} মিনিট"
 }
