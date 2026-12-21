@@ -45,14 +45,14 @@ class MacEngineTest {
         val plan = MacEngine.plan(men, now, emptySet())
         assertTrue(plan.isNotEmpty() && plan.all { it.kind.isPrayer && it.prayer != null })
         val dhuhrN1 = plan.first { it.date == day && it.prayer == Prayer.DHUHR && it.kind == NotifKind.N1_INVITE }
-        assertEquals(LocalTime.of(13, 0), dhuhrN1.fireAt.toLocalTime()) // অফিস জামাত ১:১৫ − ১৫ মিনিট
+        assertEquals(LocalTime.of(13, 10), dhuhrN1.fireAt.toLocalTime()) // অফিস জামাত ১:১৫ − ৫ মিনিট (v1.5: অফিসের জামাতে কম আগে)
         val after = MacEngine.plan(men, now, setOf(day to Prayer.DHUHR))
         assertTrue(after.none { it.date == day && it.prayer == Prayer.DHUHR })
     }
 
     @Test fun dueSkipsStaleAndKeepsLatestPerPrayer() {
-        val from = day.atTime(12, 55).atZone(zone)
-        val to = day.atTime(13, 1).atZone(zone)
+        val from = day.atTime(13, 5).atZone(zone)
+        val to = day.atTime(13, 11).atZone(zone)
         val d = MacEngine.due(men, from, to, emptySet())
         assertEquals(1, d.size)
         assertEquals(NotifKind.N1_INVITE, d.single().kind)
