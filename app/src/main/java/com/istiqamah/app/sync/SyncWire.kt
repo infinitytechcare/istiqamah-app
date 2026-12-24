@@ -131,7 +131,7 @@ object SyncWire {
         .put("leadMin", j.leadMin)
         .put("leads", JSONObject().also { l -> Prayer.entries.forEach { p -> l.put(p.name, j.lead(p)) } })
         .put("olead", j.officeLead).put("oauto", j.officeAuto)
-        .put("oleads", JSONObject().also { l -> Prayer.entries.forEach { p -> l.put(p.name, j.officeLeadFor(p)) } })
+        .put("oleads", JSONObject().also { l -> j.officeLeads.forEach { (p, v) -> l.put(p.name, v) } })
         .put("rules", JSONObject().also { r ->
             Prayer.entries.forEach { p ->
                 val x = j.rule(p)
@@ -154,7 +154,7 @@ object SyncWire {
             leads = j.optJSONObject("leads")?.let { l -> Prayer.entries.associateWith { p -> l.optInt(p.name, def.lead(p)).coerceIn(0, 60) } } ?: def.leads,
             officeLead = j.optInt("olead", def.officeLead).coerceIn(0, 60),
             officeAuto = j.optBoolean("oauto", def.officeAuto),
-            officeLeads = j.optJSONObject("oleads")?.let { l -> Prayer.entries.associateWith { p -> l.optInt(p.name, j.optInt("olead", def.officeLead)).coerceIn(0, 60) } } ?: def.officeLeads,
+            officeLeads = j.optJSONObject("oleads")?.let { l -> Prayer.entries.filter { l.has(it.name) }.associateWith { p -> l.optInt(p.name).coerceIn(0, 60) } } ?: def.officeLeads,
         )
     }
 
