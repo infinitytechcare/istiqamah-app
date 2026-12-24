@@ -173,6 +173,16 @@ fun TodayScreen(vm: AppVm, onOpenContent: (String) -> Unit, open: (String) -> Un
             }
         }
         val ishaStart = t.windows.firstOrNull { it.prayer == Prayer.ISHA }?.start
+        // v0.30: গতকালের মুহাসাবা ভুলে গেলে — আজ ইশা পর্যন্ত মনে করানো (যারা মুহাসাবা করেন তাদেরই)
+        val yday = t.today.minusDays(1)
+        if (t.muhasabaUser && yday !in t.muhasabaWeek && (ishaStart == null || vm.now.isBefore(ishaStart))) {
+            item {
+                Card16(Modifier.clickable { open("muhasaba:$yday") }) {
+                    Text("গতকালের মুহাসাবা বাকি", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+                    Text("ভুলে গিয়েছিলেন? এখন লিখে নিন — দিনের ধারাও ঠিক থাকবে", fontSize = 14.sp, color = Muted)
+                }
+            }
+        }
         if (ishaStart != null && !vm.now.isBefore(ishaStart) && !t.muhasabaDone) {
             item {
                 Card16(Modifier.clickable { open("muhasaba") }) {

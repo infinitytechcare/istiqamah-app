@@ -59,6 +59,10 @@ data class TodayState(
     val azkarDone: Set<AzkarSet>,
     val muhasabaDone: Boolean,
     val muhasabaStreak: Int,
+    /** v0.30: গত ৭ দিনের কোন কোন দিন মুহাসাবা হয়েছে (আজসহ) — আগের দিনেরটা পরে লেখার জন্য */
+    val muhasabaWeek: Set<LocalDate> = emptySet(),
+    /** v0.30: গত ৬০ দিনে কখনো মুহাসাবা করেছেন কি না — না করলে "গতকালেরটা বাকি" দেখাই না */
+    val muhasabaUser: Boolean = false,
     val weeklyGoal: String?,
     /** v0.9: সব আমল মিলিয়ে গত ৩০ দিনের ছবি */
     val wholeness: com.istiqamah.app.core.WholenessResult? = null,
@@ -90,6 +94,9 @@ data class TodayState(
 }
 
 /** গোপন অংশ — শুধু আনলক করার পর লোড হয় */
+/** v0.30: মুহাসাবা কত দিন পেছনে লেখা যায় (আজ বাদে) */
+const val MUHASABA_BACK_DAYS = 7L
+
 data class PrivateState(
     val goals: List<SinGoal>,
     val stats: Map<Long, SinStats>,
@@ -221,6 +228,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             azkarDone = store.azkarDone(today, today).map { it.second }.toSet(),
             muhasabaDone = today in muhDates,
             muhasabaStreak = muhStreak,
+            muhasabaWeek = muhDates.filter { !it.isBefore(today.minusDays(MUHASABA_BACK_DAYS)) }.toSet(),
+            muhasabaUser = muhDates.isNotEmpty(),
             weeklyGoal = goal,
             wholeness = runCatching { wholeness(store, logs, today, muhDates) }.getOrNull(),
             sunnahToday = store.sunnah(today, today)[today].orEmpty(),
@@ -407,10 +416,13 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     /** মুহাসাবা সংরক্ষণ — লেখা এনক্রিপ্ট হয়, টিক দেওয়া গুনাহ আজকের ঘটনা হিসেবে যোগ হয় */
-    fun saveMuhasaba(good: String, slip: String, tomorrow: String, slipGoals: Set<Long>) {
+    fun saveMuhasaba(good: String, slip: String, tomorrow: String, slipGoals: Set<Long>, date: LocalDate? = null) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                Engine.saveMuhasaba(ctx, LogStore.MuhasabaEntry(Engine.today(ctx), good, slip, tomorrow), slipGoals)
+                // v0.30: আগের দিনের মুহাসাবাও — কিন্তু ভবিষ্যতের নয়, আর ৭ দিনের বেশি পেছনে নয়
+                val today = Engine.today(ctx)
+                val d = (date ?: today).coerceIn(today.minusDays(MUHASABA_BACK_DAYS), today)
+                Engine.saveMuhasaba(ctx, LogStore.MuhasabaEntry(d, good, slip, tomorrow), slipGoals)
             }
             refresh()
             if (privateUnlocked) loadPrivate()

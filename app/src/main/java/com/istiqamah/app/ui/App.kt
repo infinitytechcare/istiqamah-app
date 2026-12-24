@@ -104,6 +104,8 @@ fun App(
             AzkarScreen(vm, set, back, onWazifa = if (set == AzkarSet.MORNING || set == AzkarSet.EVENING) ({ open("wazifa") }) else null)
         }
         r == "muhasaba" -> MuhasabaScreen(vm, requestUnlock, back)
+        r != null && r.startsWith("muhasaba:") -> MuhasabaScreen(vm, requestUnlock, back,
+            runCatching { java.time.LocalDate.parse(r.removePrefix("muhasaba:")) }.getOrNull())
         // v0.19: আমার পথ
         r == "path" -> PathHubScreen(vm, open, back)
         // v0.20

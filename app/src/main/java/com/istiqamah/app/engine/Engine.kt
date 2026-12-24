@@ -483,10 +483,12 @@ object Engine {
         val store = LogStore.get(ctx)
         store.saveMuhasaba(e)
         // মুহাসাবায় টিক দেওয়া গুনাহ = আজকের একটা ঘটনা (দিনে একবারই গোনা)
-        val today = e.date
-        val already = store.sinEvents().filter { it.at.toLocalDate() == today }.map { it.goalId }.toSet()
-        for (id in slipGoalIds - already) store.addSinEvent(id, now(ctx).toLocalDateTime(), emptySet())
-        NotificationManagerCompat.from(ctx).cancel(PlannedNotif(today, null, NotifKind.MUHASABA, now(ctx)).id)
+        val day = e.date
+        val already = store.sinEvents().filter { it.at.toLocalDate() == day }.map { it.goalId }.toSet()
+        // v0.30: আগের দিনের মুহাসাবা হলে ঘটনাটা সেদিনের রাতেই ধরা
+        val at = if (day == today(ctx)) now(ctx).toLocalDateTime() else day.atTime(22, 0)
+        for (id in slipGoalIds - already) store.addSinEvent(id, at, emptySet())
+        NotificationManagerCompat.from(ctx).cancel(PlannedNotif(day, null, NotifKind.MUHASABA, now(ctx)).id)
         reschedule(ctx)
     }
 

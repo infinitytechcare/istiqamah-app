@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
 import com.istiqamah.app.core.AzkarItem
 import com.istiqamah.app.core.AzkarSet
 import com.istiqamah.app.core.Bn
@@ -453,10 +454,16 @@ private val GOOD_PRESETS = listOf("নামাজ সময়মতো", "ক�
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MuhasabaScreen(vm: AppVm, requestUnlock: (() -> Unit) -> Unit, onBack: () -> Unit) {
+fun MuhasabaScreen(vm: AppVm, requestUnlock: (() -> Unit) -> Unit, onBack: () -> Unit, startDate: LocalDate? = null) {
     BackHandler(onBack = onBack)
     val t = vm.todayState ?: return
     val priv = vm.privateState
+    // v0.30: কোন দিনের মুহাসাবা — আজ, বা ভুলে যাওয়া আগের দিন (৭ দিন পর্যন্ত)
+    val oldest = t.today.minusDays(MUHASABA_BACK_DAYS)
+    var day by remember { mutableStateOf((startDate ?: t.today).coerceIn(oldest, t.today)) }
+    val isToday = day == t.today
+    val dayDone = day in t.muhasabaWeek || (isToday && t.muhasabaDone)
+    val entry = if (isToday) priv?.muhasabaToday else priv?.muhasabaRecent?.firstOrNull { it.date == day }
     var goodChips by remember { mutableStateOf(setOf<String>()) }
     var goodText by remember { mutableStateOf("") }
     var slipText by remember { mutableStateOf("") }
@@ -464,27 +471,62 @@ fun MuhasabaScreen(vm: AppVm, requestUnlock: (() -> Unit) -> Unit, onBack: () ->
     var tomorrow by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
 
-    // আগে লেখা থাকলে (আনলক করা অবস্থায়) ফর্মে দেখাই
-    LaunchedEffect(priv?.muhasabaToday) {
-        priv?.muhasabaToday?.let { e ->
+    // আগে লেখা থাকলে (আনলক করা অবস্থায়) ফর্মে দেখাই; দিন বদলালে সেই দিনেরটা, না থাকলে খালি
+    LaunchedEffect(day, entry) {
+        val e = entry
+        if (e != null) {
             val parts = e.good.split(" · ")
             goodChips = parts.filter { it in GOOD_PRESETS }.toSet()
             goodText = parts.filterNot { it in GOOD_PRESETS }.joinToString(" · ")
             slipText = e.slip
             tomorrow = e.tomorrow
+        } else {
+            goodChips = emptySet(); goodText = ""; slipText = ""; tomorrow = ""; slipGoals = emptySet()
         }
     }
+    val dayWord = if (isToday) "আজ" else "সেদিন"
 
     Column(Modifier.fillMaxSize().background(Cream).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberRouteScroll()).padding(horizontal = 16.dp)) {
-        ScreenHeader("রাতের মুহাসাবা", Bn.date(t.today), onBack)
+        ScreenHeader("রাতের মুহাসাবা", muhasabaDayLabel(day, t.today), onBack)
+        // v0.30: দিন বদলানো — ভুলে গেলে পরের দিন আগের দিনেরটা লেখা যায়
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = { day = day.minusDays(1) }, enabled = day.isAfter(oldest)) { Text("‹ আগের দিন", color = if (day.isAfter(oldest)) Emerald700 else Muted) }
+            Text(
+                muhasabaDayLabel(day, t.today) + if (dayDone) " ✓" else "",
+                fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (isToday) Emerald800 else Gold,
+                textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { day = day.plusDays(1) }, enabled = !isToday) { Text("পরের দিন ›", color = if (!isToday) Emerald700 else Muted) }
+        }
+        // গত ৭ দিনের ছোট সারি — কোন দিন বাকি
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+            (MUHASABA_BACK_DAYS downTo 0L).map { t.today.minusDays(it) }.forEach { d ->
+                val done = d in t.muhasabaWeek || (d == t.today && t.muhasabaDone)
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                        .background(if (d == day) Emerald700 else if (done) Emerald50 else Color.White)
+                        .clickable { day = d }.padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(Bn.num(d.dayOfMonth), fontSize = 13.sp, color = if (d == day) Color.White else Ink)
+                    Text(if (done) "✓" else "·", fontSize = 12.sp, color = if (d == day) Color.White else if (done) StatusJamaah else Muted)
+                }
+            }
+        }
+        if (!isToday) {
+            Text(
+                if (dayDone) "এই দিনের মুহাসাবা আগে লেখা হয়েছে — বদলাতে পারেন।" else "ভুলে যাওয়া দিনের হিসাব — যতটুকু মনে পড়ে লিখুন। দিনের ধারাও (স্ট্রিক) সেই অনুযায়ী ঠিক হবে।",
+                fontSize = 13.sp, color = Muted, modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
         Text(
             "“হে মুমিনগণ, আল্লাহকে ভয় কর। প্রত্যেক ব্যক্তির উচিত, আগামী কালের জন্যে সে কি প্রেরণ করে, তা চিন্তা করা।” — সূরা আল-হাশর ৫৯:১৮",
             fontSize = 14.sp, color = Emerald700, lineHeight = 21.sp,
         )
-        if (t.muhasabaDone && priv == null) {
+        if (dayDone && priv == null) {
             Spacer(Modifier.height(12.dp))
             SectionCard {
-                Text("আজকের মুহাসাবা হয়ে গেছে ✓", fontWeight = FontWeight.Bold, color = StatusJamaah)
+                Text(if (isToday) "আজকের মুহাসাবা হয়ে গেছে ✓" else "এই দিনের মুহাসাবা হয়ে গেছে ✓", fontWeight = FontWeight.Bold, color = StatusJamaah)
                 Text("লেখাগুলো দেখতে বা বদলাতে আনলক করুন।", fontSize = 14.sp, color = Muted)
                 TextButton(onClick = { requestUnlock { } }) { Text("আনলক করুন") }
             }
@@ -492,7 +534,7 @@ fun MuhasabaScreen(vm: AppVm, requestUnlock: (() -> Unit) -> Unit, onBack: () ->
         Spacer(Modifier.height(12.dp))
 
         SectionCard {
-            Text("১. আজ আল্লাহকে খুশি করার মতো কী করেছি?", fontWeight = FontWeight.Bold, color = Emerald800)
+            Text("১. $dayWord আল্লাহকে খুশি করার মতো কী করেছি?", fontWeight = FontWeight.Bold, color = Emerald800)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
                 GOOD_PRESETS.forEach { g -> Chip(g, g in goodChips) { goodChips = if (g in goodChips) goodChips - g else goodChips + g } }
             }
@@ -514,14 +556,14 @@ fun MuhasabaScreen(vm: AppVm, requestUnlock: (() -> Unit) -> Unit, onBack: () ->
         }
         Spacer(Modifier.height(10.dp))
         SectionCard {
-            Text("৩. কাল একটা জিনিস কী বদলাব?", fontWeight = FontWeight.Bold, color = Emerald800)
+            Text(if (isToday) "৩. কাল একটা জিনিস কী বদলাব?" else "৩. এখন থেকে একটা জিনিস কী বদলাব?", fontWeight = FontWeight.Bold, color = Emerald800)
             OutlinedTextField(tomorrow, { tomorrow = it }, label = { Text("যেমন: ফজরের অ্যালার্ম বিছানা থেকে দূরে রাখব") }, modifier = Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(14.dp))
         Button(
             onClick = {
                 val good = (goodChips.toList() + listOfNotNull(goodText.trim().ifBlank { null })).joinToString(" · ")
-                vm.saveMuhasaba(good, slipText.trim(), tomorrow.trim(), slipGoals)
+                vm.saveMuhasaba(good, slipText.trim(), tomorrow.trim(), slipGoals, day)
                 saved = true
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -767,4 +809,11 @@ fun WeeklyScreen(vm: AppVm, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/** v0.30: "আজ — ২৪ ডিসেম্বর" / "গতকাল — ২৩ ডিসেম্বর" / "৩ দিন আগে — ২১ ডিসেম্বর" */
+internal fun muhasabaDayLabel(d: LocalDate, today: LocalDate): String {
+    val n = java.time.temporal.ChronoUnit.DAYS.between(d, today)
+    val w = when (n) { 0L -> "আজ"; 1L -> "গতকাল"; else -> "${Bn.num(n.toInt())} দিন আগে" }
+    return "$w — ${Bn.date(d)}"
 }
