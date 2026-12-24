@@ -37,6 +37,20 @@ class V29Test {
         assertEquals(s.lead(Prayer.MAGHRIB), Jamaat.leadFor(JamaatTime(jamAt, false), Prayer.MAGHRIB, s))
     }
 
+    // ---------- v0.30.1: অফিসের ডাক ওয়াক্ত ধরে ----------
+    @Test fun officeLeadPerPrayer() {
+        val s = JamaatSettings(officeLead = 5, officeLeads = mapOf(Prayer.DHUHR to 15))
+        val at = windows(thu).first { it.prayer == Prayer.DHUHR }.start.plusMinutes(60)
+        assertEquals(15, Jamaat.leadFor(JamaatTime(at, true), Prayer.DHUHR, s))
+        assertEquals(5, Jamaat.leadFor(JamaatTime(at, true), Prayer.ASR, s))
+        val w = windows(thu)
+        val dh = w.first { it.prayer == Prayer.DHUHR }
+        val jam = dh.start.plusMinutes(60)
+        val input = PlannerInput(thu.atStartOfDay(zone), mapOf(thu to w), Intensity.LIGHT, emptySet(), emptySet(), emptySet(), quietExtras(),
+            jamaat = mapOf((thu to Prayer.DHUHR) to JamaatTime(jam, true)), leadMin = 10, officeLead = 5, officeLeads = mapOf(Prayer.DHUHR to 15L))
+        assertEquals(jam.minusMinutes(15), Planner.plan(input).first { it.prayer == Prayer.DHUHR && it.kind == NotifKind.N1_INVITE }.fireAt)
+    }
+
     // ---------- ৩৭. রুকু ----------
     @Test fun rukuIndex() {
         var dir: File? = File(System.getProperty("user.dir")).absoluteFile

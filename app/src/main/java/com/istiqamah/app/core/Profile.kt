@@ -97,8 +97,11 @@ data class JamaatSettings(
     val officeLead: Int = 5,
     /** v0.29: মসজিদের জামাত অফিসের সময়ে পড়লে সেটাকে "অফিসে" ধরা (যেমন শীতে মাগরিব) */
     val officeAuto: Boolean = true,
+    /** v0.30.1: অফিসের জামাতের ডাক ওয়াক্ত ধরে আলাদা (যেমন যোহর ১৫, আসর ৫); না থাকলে [officeLead] */
+    val officeLeads: Map<Prayer, Int> = emptyMap(),
 ) {
     fun rule(p: Prayer): JamaatRule = rules[p] ?: DEFAULT_RULES.getValue(p)
+    fun officeLeadFor(p: Prayer): Int = officeLeads[p] ?: officeLead
     fun lead(p: Prayer): Int = leads[p] ?: leadMin
 
     companion object {
@@ -143,7 +146,7 @@ object Jamaat {
     }
 
     /** v0.29: অফিসে না বাসা থেকে — সেই অনুযায়ী জামাতের কত মিনিট আগে ডাক */
-    fun leadFor(t: JamaatTime, p: Prayer, settings: JamaatSettings): Int = if (t.office) settings.officeLead else settings.lead(p)
+    fun leadFor(t: JamaatTime, p: Prayer, settings: JamaatSettings): Int = if (t.office) settings.officeLeadFor(p) else settings.lead(p)
 
     fun at(w: PrayerWindow, settings: JamaatSettings, schedule: WorkSchedule): JamaatTime? {
         val office = when (w.prayer) {

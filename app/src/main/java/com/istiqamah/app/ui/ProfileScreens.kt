@@ -124,7 +124,9 @@ fun JamaatScreen(vm: AppVm, open: (String) -> Unit = {}, onBack: () -> Unit) {
                 PItem("আসর (অফিস)", p.officeAsr?.let { Bn.time(it) } ?: "নেই") { dialog = "officeAsr" }
                 // v0.29: মসজিদের জামাত অফিসের সময়ে পড়লে (যেমন শীতে মাগরিব) — অফিসেই, ডাক কম আগে
                 var oa by remember { mutableStateOf(p.officeAuto) }
-                var ol by remember { mutableIntStateOf(p.officeLead) }
+                // v0.30.1: ওয়াক্ত ধরে আলাদা
+                var ols by remember { mutableStateOf(OFFICE_PRAYERS.associateWith { p.officeLeadFor(it) }) }
+                fun setOl(pr: Prayer, v: Int) { p.setOfficeLeadFor(pr, v); ols = ols + (pr to v.coerceIn(0, 60)); vm.settingsChanged() }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("অন্য ওয়াক্তও অফিসের সময়ে পড়লে অফিসে ধরা", fontSize = 15.sp, color = Ink)
@@ -132,10 +134,14 @@ fun JamaatScreen(vm: AppVm, open: (String) -> Unit = {}, onBack: () -> Unit) {
                     }
                     androidx.compose.material3.Switch(checked = oa, onCheckedChange = { oa = it; p.officeAuto = it; vm.settingsChanged() })
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("অফিসে জামাত হলে ডাক — জামাতের ${Bn.num(ol)} মিনিট আগে", fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { ol = (ol - 1).coerceAtLeast(0); p.officeLead = ol; vm.settingsChanged() }) { Text("−") }
-                    TextButton(onClick = { ol = (ol + 1).coerceAtMost(60); p.officeLead = ol; vm.settingsChanged() }) { Text("+") }
+                Text("অফিসে জামাত হলে ডাক — জামাতের কত মিনিট আগে", fontSize = 15.sp, color = Ink, modifier = Modifier.padding(top = 6.dp))
+                OFFICE_PRAYERS.forEach { pr ->
+                    val v = ols.getValue(pr)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${pr.bn}: ${Bn.num(v)} মিনিট আগে", fontSize = 15.sp, color = Emerald800, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { setOl(pr, v - 1) }) { Text("−", fontSize = 20.sp) }
+                        TextButton(onClick = { setOl(pr, v + 1) }) { Text("+", fontSize = 20.sp) }
+                    }
                 }
                 Text("বাসা থেকে মসজিদে গেলে ওপরের \"রওনা দেওয়ার সময়\" ধরা হয় (যেমন ১০ মিনিট)। \"আজ ঘরে\" বাছা দিনে সব বাসার নিয়মে।", fontSize = 12.sp, color = Muted, lineHeight = 18.sp)
                 val sch = if (today in p.homeDays) p.homeMode.schedule.copy(enabled = false) else p.homeMode.schedule
@@ -356,3 +362,6 @@ fun ProfileTodayCard(vm: AppVm, open: (String) -> Unit) {
         else -> {}
     }
 }
+
+/** v0.30.1: যে ওয়াক্তগুলো অফিসে পড়তে পারে (ফজর কখনো নয়) */
+internal val OFFICE_PRAYERS = listOf(Prayer.DHUHR, Prayer.ASR, Prayer.MAGHRIB, Prayer.ISHA)

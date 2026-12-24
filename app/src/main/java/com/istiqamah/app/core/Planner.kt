@@ -351,6 +351,8 @@ data class PlannerInput(
     val leads: Map<Prayer, Long> = emptyMap(),
     /** v0.29: অফিসে জামাত হলে কত মিনিট আগে (null = [leads]) */
     val officeLead: Long? = null,
+    /** v0.30.1: অফিসের জামাতের ডাক ওয়াক্ত ধরে (না থাকলে [officeLead]) */
+    val officeLeads: Map<Prayer, Long> = emptyMap(),
     /** v0.15: "এখনই যাচ্ছি" চাপার পর এই সময় পর্যন্ত কড়া ডাক চুপ */
     val goingUntil: Map<Pair<LocalDate, Prayer>, ZonedDateTime> = emptyMap(),
     /** (মহিলা) বিরতি শুরুর তারিখ; null = বিরতি নেই */
@@ -404,7 +406,8 @@ object Planner {
                 }
                 // পুরুষ: জামাতের lead মিনিট আগে (ওয়াক্ত শুরুর আগে নয়); মহিলা/জামাত নেই: ওয়াক্ত শুরুতে
                 val jamOffice = input.jamaat[date to w.prayer]?.office == true
-                val lead = if (jamOffice && input.officeLead != null) input.officeLead else input.leads[w.prayer] ?: input.leadMin
+                val officeLead = input.officeLeads[w.prayer] ?: input.officeLead
+                val lead = if (jamOffice && officeLead != null) officeLead else input.leads[w.prayer] ?: input.leadMin
                 val n1 = jam?.minusMinutes(lead)?.let { if (it.isBefore(w.start)) w.start else it } ?: w.start
                 val n3 = w.end.minusMinutes(LAST_CALL_BEFORE_END_MIN)
                 val n2 = w.start.plus(Duration.ofSeconds(w.length.seconds * 4 / 10))

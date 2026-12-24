@@ -203,6 +203,7 @@ object Engine {
                 home = Situation.homePrayers(windowsByDate, prefs.homeMode),
                 jamaat = Jamaat.times(windowsByDate, prefs.gender, prefs.jamaatSettings, prefs.homeMode.schedule, prefs.homeDays),
                 officeLead = prefs.officeLead.toLong(),
+                officeLeads = Prayer.entries.associateWith { prefs.officeLeadFor(it).toLong() },
                 leadMin = prefs.jamaatLead.toLong(),
                 leads = Prayer.entries.associateWith { prefs.jamaatLeadFor(it).toLong() },
                 goingUntil = prefs.wuduEntry()?.let { (k, ms) ->

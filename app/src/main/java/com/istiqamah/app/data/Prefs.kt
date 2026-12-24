@@ -855,7 +855,12 @@ class Prefs(context: Context) {
 
     val jamaatSettings: JamaatSettings
         get() = JamaatSettings(jamaatOn, Prayer.entries.associateWith { jamaatRule(it) }, officeDhuhr, officeAsr, jamaatLead,
-            leads = Prayer.entries.associateWith { jamaatLeadFor(it) }, officeLead = officeLead, officeAuto = officeAuto)
+            leads = Prayer.entries.associateWith { jamaatLeadFor(it) }, officeLead = officeLead, officeAuto = officeAuto,
+            officeLeads = Prayer.entries.associateWith { officeLeadFor(it) })
+
+    /** v0.30.1: অফিসে জামাত হলে এই ওয়াক্তে কত মিনিট আগে ডাক (না বদলালে সাধারণটা) */
+    fun officeLeadFor(p: Prayer): Int = sp.getInt("office_lead_${p.name}", officeLead)
+    fun setOfficeLeadFor(p: Prayer, v: Int) = sp.edit().putInt("office_lead_${p.name}", v.coerceIn(0, 60)).apply()
 
     /** v0.29: অফিসে জামাত হলে কত মিনিট আগে ডাক */
     var officeLead: Int

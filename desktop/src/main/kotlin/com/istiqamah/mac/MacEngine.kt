@@ -133,6 +133,7 @@ object MacEngine {
             jamaat = jamaat(s, ws), leadMin = s.jamaat.leadMin.toLong(),
             leads = Prayer.entries.associateWith { s.jamaat.lead(it).toLong() },
             officeLead = s.jamaat.officeLead.toLong(),
+            officeLeads = Prayer.entries.associateWith { s.jamaat.officeLeadFor(it).toLong() },
             goingUntil = going,
             pausedFrom = s.pausedFrom.takeIf { s.gender == Gender.FEMALE },
         )
