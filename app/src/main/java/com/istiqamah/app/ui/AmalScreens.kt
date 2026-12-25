@@ -500,7 +500,7 @@ fun MuhasabaScreen(vm: AppVm, requestUnlock: (() -> Unit) -> Unit, onBack: () ->
         }
         // গত ৭ দিনের ছোট সারি — কোন দিন বাকি
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-            (MUHASABA_BACK_DAYS downTo 0L).map { t.today.minusDays(it) }.forEach { d ->
+            (6L downTo 0L).map { t.today.minusDays(it) }.forEach { d ->
                 val done = d in t.muhasabaWeek || (d == t.today && t.muhasabaDone)
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
@@ -515,7 +515,7 @@ fun MuhasabaScreen(vm: AppVm, requestUnlock: (() -> Unit) -> Unit, onBack: () ->
         }
         if (!isToday) {
             Text(
-                if (dayDone) "এই দিনের মুহাসাবা আগে লেখা হয়েছে — বদলাতে পারেন।" else "ভুলে যাওয়া দিনের হিসাব — যতটুকু মনে পড়ে লিখুন। দিনের ধারাও (স্ট্রিক) সেই অনুযায়ী ঠিক হবে।",
+                if (dayDone) "এই দিনের মুহাসাবা আগে লেখা হয়েছে — বদলাতে পারেন।" else "ভুলে যাওয়া দিনের হিসাব — যতটুকু মনে পড়ে লিখুন। দিনের ধারাও (স্ট্রিক) সেই অনুযায়ী ঠিক হবে। আরও আগের দিন ক্যালেন্ডার থেকে খুলুন।",
                 fontSize = 13.sp, color = Muted, modifier = Modifier.padding(bottom = 6.dp),
             )
         }

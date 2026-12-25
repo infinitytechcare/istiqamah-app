@@ -194,7 +194,7 @@ fun App(
                     0 -> TodayScreen(vm, onOpenContent = { content = it }, open = open)
                     1 -> QuranHomeScreen(vm, open)
                     2 -> AmalScreen(vm, open, requestUnlock)
-                    3 -> CalendarScreen(vm)
+                    3 -> CalendarScreen(vm, open)
                     4 -> SettingsScreen(vm, onOpenBattery = { open("battery") }, requestUnlock = requestUnlock, onOpenProfile = { open("jamaat") }, onOpenSync = { open("sync") }, open = open)
                 }
             }

@@ -99,6 +99,23 @@ object Engine {
         if (sync) PhoneSync.syncAsync(ctx)
     }
 
+    /** v0.31: একসাথে অনেক দিনের এক ওয়াক্ত — শুধু ফাঁকা দিনে; শেষে একবার রিশিডিউল আর সিঙ্ক */
+    fun bulkCheckIn(ctx: Context, prayer: Prayer, status: PrayerStatus, days: List<LocalDate>): Int {
+        val store = LogStore.get(ctx)
+        var n = 0
+        var missed = 0
+        days.forEach { d ->
+            if (store.day(d).status(prayer) == null) {
+                store.setStatus(d, prayer, status); n++
+                if (status == PrayerStatus.MISSED) missed++
+                Notifier.cancelFor(ctx, d, prayer)
+            }
+        }
+        if (missed > 0) store.setQaza(prayer, store.qaza(prayer) + missed)
+        if (n > 0) { reschedule(ctx); PhoneSync.syncAsync(ctx) }
+        return n
+    }
+
     /**
      * নোটিফিকেশন/পুরো পর্দার বোতাম থেকে চিহ্ন — একই থ্রেডে অপেক্ষা করে ম্যাককে জানাই।
      * (পেছনের সিঙ্ক থ্রেড অনেক সময় মাঝপথে বন্ধ হয়ে যেত, তাই ফোনে দিলেও ম্যাকের ডাক থেকে যেত।)

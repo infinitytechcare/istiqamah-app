@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -20,6 +22,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,11 +48,12 @@ import com.istiqamah.app.core.Prayer
 import com.istiqamah.app.core.PrayerStatus
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 
 private val weekHeader = listOf("শনি", "রবি", "সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র")
 
 @Composable
-fun CalendarScreen(vm: AppVm) {
+fun CalendarScreen(vm: AppVm, open: (String) -> Unit = {}) {
     val today = vm.todayState?.today ?: return
     var dayOpen by remember { mutableStateOf<LocalDate?>(null) }
     var sheetFor by remember { mutableStateOf<Pair<LocalDate, Prayer>?>(null) }
@@ -77,7 +85,12 @@ fun CalendarScreen(vm: AppVm) {
             }
             Spacer(Modifier.height(10.dp))
             Legend()
+            Text("যেকোনো দিনে ট্যাপ করুন — নামাজ, ১২ রাকাত সুন্নাত আর মুহাসাবা আগের দিনেরও ঠিক করা যায়।", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
         }
+
+        // v0.31: ভুলে যাওয়া দিনগুলো একসাথে — যেমন ইশা প্রায় সব দিন জামাতে পড়েছি
+        Spacer(Modifier.height(12.dp))
+        BulkFillCard(vm, today)
 
         Spacer(Modifier.height(12.dp))
         SectionCard {
@@ -115,7 +128,7 @@ fun CalendarScreen(vm: AppVm) {
     }
 
     dayOpen?.let { d ->
-        DayDialog(d, vm, onPick = { p -> sheetFor = d to p }, onDismiss = { dayOpen = null })
+        DayDialog(d, vm, today, onPick = { p -> sheetFor = d to p }, onOpen = { r -> dayOpen = null; open(r) }, onDismiss = { dayOpen = null })
     }
     sheetFor?.let { (d, p) ->
         StatusSheet(
@@ -160,8 +173,9 @@ private fun Legend() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DayDialog(d: LocalDate, vm: AppVm, onPick: (Prayer) -> Unit, onDismiss: () -> Unit) {
+private fun DayDialog(d: LocalDate, vm: AppVm, today: LocalDate, onPick: (Prayer) -> Unit, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("ঠিক আছে") } },
@@ -180,8 +194,99 @@ private fun DayDialog(d: LocalDate, vm: AppVm, onPick: (Prayer) -> Unit, onDismi
                     }
                     HorizontalDivider(color = Divider)
                 }
+                // v0.31: সেদিনের ১২ রাকাত সুন্নাত আর মুহাসাবা
+                val editable = !d.isAfter(today) && !d.isBefore(today.minusDays(EDIT_BACK_DAYS))
+                if (editable) {
+                    val slots = vm.monthSunnah[d].orEmpty()
+                    val rak = slots.filter { it.twelve }.sumOf { it.rakat }
+                    Text("১২ রাকাত সুন্নাত — ${Bn.num(rak)}/১২", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Emerald800, modifier = Modifier.padding(top = 12.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        com.istiqamah.app.core.SunnahSlot.TWELVE.forEach { s ->
+                            val on = s in slots
+                            FilterChip(
+                                selected = on, onClick = { vm.setSunnahOn(d, s, !on) },
+                                label = { Text((if (on) "✓ " else "") + s.bn + " · " + Bn.num(s.rakat), fontSize = 13.sp) },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald50, selectedLabelColor = Emerald800),
+                            )
+                        }
+                    }
+                    val t = vm.todayState
+                    val muh = t != null && (d in t.muhasabaWeek || (d == today && t.muhasabaDone))
+                    if (!d.isBefore(today.minusDays(MUHASABA_BACK_DAYS))) Row(
+                        Modifier.fillMaxWidth().clickable { onOpen("muhasaba:$d") }.padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("রাতের মুহাসাবা", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+                        Text(if (muh) "লেখা হয়েছে ✓ — খুলুন ›" else "লিখুন ›", color = if (muh) StatusJamaah else Emerald700)
+                    }
+                } else if (!d.isAfter(today)) {
+                    Text("দুই মাসের বেশি আগের দিনে শুধু নামাজের হিসাব বদলানো যায়।", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 10.dp))
+                }
             }
         },
         containerColor = Cream,
     )
 }
+
+/** v0.31: এক ওয়াক্তের ফাঁকা দিনগুলোতে একসাথে চিহ্ন — শুধু যেসব দিনে কিছু দেওয়া নেই */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BulkFillCard(vm: AppVm, today: LocalDate) {
+    var prayer by remember { mutableStateOf(Prayer.ISHA) }
+    var status by remember { mutableStateOf(PrayerStatus.JAMAAH) }
+    var range by remember { mutableIntStateOf(7) }
+    var confirm by remember { mutableStateOf(false) }
+    var doneMsg by remember { mutableStateOf<String?>(null) }
+    // আজকের ওয়াক্ত শেষ হয়ে গেলে আজও
+    val todayEnded = vm.todayState?.windows?.firstOrNull { it.prayer == prayer }?.let { !vm.now.isBefore(it.end) } == true
+    val days = (1L..range.toLong()).map { today.minusDays(it) }.let { if (todayEnded) listOf(today) + it else it }
+    val logs = vm.monthLogs
+    // মাসের বাইরের দিনের হিসাব ক্যালেন্ডারের মাসে নেই — VM-এ গোনা হয় না, তাই এখানে শুধু দেখা মাসের দিনগুলো গুনে দেখাই
+    val known = days.filter { YearMonth.from(it) == vm.month }
+    val emptyKnown = known.count { logs[it]?.status(prayer) == null }
+    SectionCard {
+        Text("ভুলে যাওয়া দিনগুলো একসাথে", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Emerald800)
+        Text("যেমন ইশা প্রায় সব দিন জামাতে পড়েছেন, কিন্তু চিহ্ন দেননি — এক চাপে ফাঁকা দিনগুলো বসিয়ে দিন। যেসব দিনে আগে থেকে চিহ্ন আছে, সেগুলো বদলাবে না; আলাদা দিন বদলাতে ক্যালেন্ডারের দিনে ট্যাপ করুন।",
+            fontSize = 13.sp, color = Muted, lineHeight = 19.sp)
+        Text("কোন ওয়াক্ত", fontSize = 14.sp, color = Ink, modifier = Modifier.padding(top = 8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Prayer.entries.forEach { p -> BulkChip(prayer == p, p.bn) { prayer = p } }
+        }
+        Text("কী হিসাবে", fontSize = 14.sp, color = Ink, modifier = Modifier.padding(top = 4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(PrayerStatus.JAMAAH, PrayerStatus.ALONE, PrayerStatus.QAZA, PrayerStatus.MISSED).forEach { s -> BulkChip(status == s, s.bn) { status = s } }
+        }
+        Text("কত দিনের", fontSize = 14.sp, color = Ink, modifier = Modifier.padding(top = 4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(7 to "গত ৭ দিন", 30 to "গত ৩০ দিন", 60 to "গত দুই মাস").forEach { (n, l) -> BulkChip(range == n, l) { range = n } }
+        }
+        if (known.size == days.size) Text("ফাঁকা দিন: ${Bn.num(emptyKnown)}টা", fontSize = 14.sp, color = Emerald700, modifier = Modifier.padding(top = 6.dp))
+        Button(
+            onClick = { confirm = true }, modifier = Modifier.padding(top = 8.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Emerald700),
+        ) { Text("${prayer.bn} — ফাঁকা দিনগুলোতে \"${status.bn}\" বসান") }
+        doneMsg?.let { Text(it, fontSize = 13.sp, color = StatusJamaah, modifier = Modifier.padding(top = 6.dp)) }
+    }
+    if (confirm) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("নিশ্চিত?") },
+        text = {
+            Text("${Bn.date(days.last())} থেকে ${Bn.date(days.first())} — যেসব দিনে ${prayer.bn}-এর চিহ্ন নেই, সেগুলোতে \"${status.bn}\" বসবে। আগে দেওয়া চিহ্ন বদলাবে না।" +
+                if (status == PrayerStatus.MISSED) "\n\nকাযার হিসাবেও যোগ হবে।" else "")
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                confirm = false
+                vm.bulkFill(prayer, status, days) { doneMsg = "হয়ে গেছে ✓ — পরিপূর্ণতা আর ধারা নতুন করে হিসাব হয়েছে।" }
+            }) { Text("বসান", color = Emerald700) }
+        },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("বাদ দিন", color = Muted) } },
+        containerColor = Cream,
+    )
+}
+
+@Composable
+private fun BulkChip(selected: Boolean, label: String, onClick: () -> Unit) = FilterChip(
+    selected = selected, onClick = onClick, label = { Text(label, fontSize = 13.sp) },
+    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Emerald700, selectedLabelColor = Color.White),
+)

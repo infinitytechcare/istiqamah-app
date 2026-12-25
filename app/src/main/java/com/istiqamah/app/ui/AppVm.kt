@@ -94,8 +94,10 @@ data class TodayState(
 }
 
 /** গোপন অংশ — শুধু আনলক করার পর লোড হয় */
-/** v0.30: মুহাসাবা কত দিন পেছনে লেখা যায় (আজ বাদে) */
-const val MUHASABA_BACK_DAYS = 7L
+/** v0.30: মুহাসাবা কত দিন পেছনে লেখা যায় (আজ বাদে) — v0.31: দুই মাস, ক্যালেন্ডার থেকেও */
+const val MUHASABA_BACK_DAYS = 60L
+/** v0.31: ক্যালেন্ডারে আগের দিনের সুন্নাত/একসাথে হিসাব — কত দিন পেছনে */
+const val EDIT_BACK_DAYS = 60L
 
 data class PrivateState(
     val goals: List<SinGoal>,
@@ -118,6 +120,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     var month by mutableStateOf(YearMonth.now())
         private set
     var monthLogs by mutableStateOf<Map<LocalDate, DayLog>>(emptyMap())
+    /** v0.31: ক্যালেন্ডারের মাসের সুন্নাত (১২ রাকাত) */
+    var monthSunnah by mutableStateOf<Map<LocalDate, Set<com.istiqamah.app.core.SunnahSlot>>>(emptyMap())
         private set
     var qaza by mutableStateOf<Map<Prayer, Int>>(emptyMap())
         private set
@@ -160,9 +164,11 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 Triple(loadToday(), store.range(month.atDay(1), month.atEndOfMonth()), Prayer.entries.associateWith { store.qaza(it) })
             }
             val counts = withContext(Dispatchers.IO) { store.azkarCounts(Engine.today(ctx)) }
+            val ms = withContext(Dispatchers.IO) { store.sunnah(month.atDay(1), month.atEndOfMonth()) }
             now = Engine.now(ctx)
             todayState = t
             monthLogs = m
+            monthSunnah = ms
             qaza = q
             azkarCounts = counts
             if (privateUnlocked) loadPrivate()
@@ -311,6 +317,27 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    /** v0.31: যেকোনো দিনের (দুই মাস পর্যন্ত পেছনে) সুন্নাত টিক — ক্যালেন্ডার থেকে */
+    fun setSunnahOn(date: LocalDate, slot: com.istiqamah.app.core.SunnahSlot, done: Boolean) {
+        val today = todayState?.today ?: return
+        if (date.isAfter(today) || date.isBefore(today.minusDays(EDIT_BACK_DAYS))) return
+        val cur = monthSunnah[date].orEmpty()
+        monthSunnah = monthSunnah + (date to if (done) cur + slot else cur - slot)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { LogStore.get(ctx).setSunnah(date, slot, done) }
+            refresh()
+        }
+    }
+
+    /** v0.31: একসাথে হিসাব — এক ওয়াক্তের ফাঁকা দিনগুলোতে একই চিহ্ন (ভুলে যাওয়া দিনগুলো) */
+    fun bulkFill(prayer: Prayer, status: PrayerStatus, days: List<LocalDate>, done: () -> Unit = {}) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { Engine.bulkCheckIn(ctx, prayer, status, days) }
+            refresh()
+            done()
+        }
+    }
+
     fun setQaza(p: Prayer, n: Int) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { LogStore.get(ctx).setQaza(p, n) }
@@ -387,7 +414,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                     stats = goals.associate { it.id to Sins.stats(it, events, today) },
                     events = events,
                     muhasabaToday = store.muhasaba(today),
-                    muhasabaRecent = (1L..7L).mapNotNull { store.muhasaba(today.minusDays(it)) },
+                    muhasabaRecent = (1L..MUHASABA_BACK_DAYS).mapNotNull { store.muhasaba(today.minusDays(it)) },
                 )
             }
         }
